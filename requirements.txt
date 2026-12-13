@@ -1,0 +1,4 @@
+# For Streamlit Community Cloud, which installs from requirements.txt.
+# Installs this package with the planner's extras; pyproject.toml stays the
+# source of truth for versions. Local development: pip install -e ".[dev,app]"
+.[app]

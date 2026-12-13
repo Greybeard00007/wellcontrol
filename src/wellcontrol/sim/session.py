@@ -957,8 +957,12 @@ class SessionStore:
     machine; persistence is a stage 5 problem alongside the scenario library.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, max_sessions: int | None = None) -> None:
         self._sessions: dict[str, Session] = {}
+        # None means unlimited, which is right on a classroom machine. A
+        # public demo caps it: every session holds a whole simulator in
+        # memory, and anonymous visitors can create them without limit.
+        self.max_sessions = max_sessions
 
     def create(
         self,
@@ -986,6 +990,10 @@ class SessionStore:
             session.complication = complication
         if date:
             session.created_at = date
+        if self.max_sessions is not None:
+            # Dicts keep insertion order, so the first key is the oldest.
+            while len(self._sessions) >= self.max_sessions:
+                self._sessions.pop(next(iter(self._sessions)))
         self._sessions[session.session_id] = session
         return session
 
