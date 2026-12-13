@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Bare `python` on this machine is a broken Microsoft Store alias stub** — it prints "Python was not found" and exits 49. Always invoke the venv interpreter by path.
 
 ```bash
-.venv/Scripts/python.exe -m pytest                      # full suite (~60s, 595 tests)
+.venv/Scripts/python.exe -m pytest                      # full suite (~1,390 tests; 7m53s measured Dec 2026 on a loaded machine)
 .venv/Scripts/python.exe -m pytest tests/test_methods.py -q
 .venv/Scripts/python.exe -m pytest -k "test_balance_point" -q      # single test
 .venv/Scripts/python.exe -m pytest tests/test_stripping.py::TestForces -q
@@ -32,6 +32,11 @@ Run the simulator — or double-click `Launch Simulator.bat`:
 ```
 
 `[dev]` is dependency-free (library + tests). `[app]` adds matplotlib, streamlit, pandas for the planner; `[sim]` adds fastapi, uvicorn, httpx for the simulator's web front end. `tests/test_streamlit_app.py` and `tests/test_sim_api.py` skip themselves via `importorskip`, so the core suite stays dependency-free.
+
+**Most of the suite's time is the simulator flying multi-hour scenarios** (gas migration alone is ~6 simulated hours at `dt=0.2`). Two things keep it bearable, and new simulator tests should follow them:
+
+- **Fly an expensive starting state once per module and hand out deep copies.** `tests/test_lube_and_bleed.py` does this with `surfaced_once`: a `Simulator` deep-copies cleanly and a copy evolves bit-identically, so each test gets an isolated well without re-flying the migration. Re-flying it in three fixtures was what made that file take nearly nine minutes.
+- **`FlowPath` caches its routing answers until a valve moves** (`_cached`, keyed on a lineup version that `Valve.__setattr__` bumps on any `state` change). The engine asks the same routing questions about ten times a step, so the cache roughly halves step cost. If you add a routing query the engine calls every step, put it behind `_cached` too, and never mutate a returned path or `ReturnRoute`.
 
 ## Rounding is directional
 
