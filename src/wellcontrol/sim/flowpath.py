@@ -25,9 +25,22 @@ lets them, and nothing happens to the casing pressure, which is the lesson.
 
 from __future__ import annotations
 
+import itertools
 from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
+
+# Bumped whenever any valve changes state, so a FlowPath can tell whether the
+# graph it resolved last time still describes the lineup. The engine asks the
+# same routing questions about ten times a timestep while the valves almost
+# never move, and rebuilding the graph each time was ~40% of the step cost.
+_lineup_changes = itertools.count()
+_lineup_version = 0
+
+
+def _bump_lineup_version() -> None:
+    global _lineup_version
+    _lineup_version = next(_lineup_changes) + 1
 
 
 class Node(str, Enum):
@@ -88,6 +101,13 @@ class Valve:
     is_bop: bool = False
     throttling: bool = False
     bidirectional: bool = False
+
+    def __setattr__(self, name: str, value: object) -> None:
+        # Any route resolved before a valve moved is stale, however the state
+        # was assigned -- through FlowPath.set_valve or directly on the valve.
+        if name == "state":
+            _bump_lineup_version()
+        object.__setattr__(self, name, value)
 
     @property
     def is_open(self) -> bool:
@@ -221,6 +241,24 @@ class FlowPath:
 
     def __post_init__(self) -> None:
         self._by_name = {v.name: v for v in self.valves}
+        self._cache: dict[str, object] = {}
+        self._cache_key: tuple[int, int] | None = None
+
+    def _cached(self, name: str, compute):
+        """Memoise a routing answer until a valve moves.
+
+        Keyed on the global lineup version and the valve count, so a state
+        change anywhere, or a valve added to the list, invalidates it. The
+        answers are only ever read -- paths are tuples and nothing mutates a
+        ReturnRoute -- so handing back the same object is safe.
+        """
+        key = (_lineup_version, len(self.valves))
+        if key != self._cache_key:
+            self._cache = {}
+            self._cache_key = key
+        if name not in self._cache:
+            self._cache[name] = compute()
+        return self._cache[name]
 
     # -- operating -----------------------------------------------------------
 
@@ -261,6 +299,9 @@ class FlowPath:
     # -- path resolution -----------------------------------------------------
 
     def _edges(self) -> dict[Node, list[Node]]:
+        return self._cached("edges", self._build_edges)
+
+    def _build_edges(self) -> dict[Node, list[Node]]:
         """Adjacency for the currently open valves.
 
         BOP elements do not appear as ordinary edges, because their sense is
@@ -304,8 +345,9 @@ class FlowPath:
         None means the pump is deadheaded: it is running against a closed
         valve, and pressure will build with nowhere to go.
         """
-        return self._reachable(
-            self._edges(), Node.PUMP, Node.ANNULUS
+        return self._cached(
+            "injection_path",
+            lambda: self._reachable(self._edges(), Node.PUMP, Node.ANNULUS),
         )
 
     @property
@@ -334,6 +376,9 @@ class FlowPath:
         control however the choke is set. With the stack closed, they can only
         go out the choke or kill line.
         """
+        return self._cached("return_route", self._resolve_return_route)
+
+    def _resolve_return_route(self) -> ReturnRoute:
         edges = self._edges()
 
         if not self.bop_is_closed:
