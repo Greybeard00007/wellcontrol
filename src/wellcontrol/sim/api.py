@@ -25,11 +25,12 @@ core library imports this module, so the dependency-free suite is unaffected.
 from __future__ import annotations
 
 import io
+import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from ..examples import well_state
@@ -50,8 +51,42 @@ app = FastAPI(
     version="0.1.0",
 )
 
-store = SessionStore()
+# --------------------------------------------------------------------------
+# Public demo mode
+# --------------------------------------------------------------------------
+#
+# Built as a trainer for one machine or a classroom, where everyone at the
+# keyboard is trusted. Exposed to the internet, that is no longer true:
+# anyone could read and freeze every student's session through the teacher
+# API, write or delete custom scenarios on the server's disk, or create
+# sessions until it runs out of memory. WELLCONTROL_PUBLIC_DEMO=1 closes
+# those, and leaves flying a scenario exactly as it was.
+
+PUBLIC_DEMO = os.environ.get("WELLCONTROL_PUBLIC_DEMO", "").strip().lower() in {
+    "1", "true", "yes", "on",
+}
+DEMO_MAX_SESSIONS = int(os.environ.get("WELLCONTROL_MAX_SESSIONS", "50"))
+
+store = SessionStore(max_sessions=DEMO_MAX_SESSIONS if PUBLIC_DEMO else None)
 crew_manager = CrewManager()
+
+
+def _blocked_in_public_demo(method: str, path: str) -> bool:
+    if path.startswith("/api/teacher"):
+        return True
+    return path.startswith("/api/scenarios/custom") and method in {
+        "POST", "PUT", "PATCH", "DELETE",
+    }
+
+
+@app.middleware("http")
+async def public_demo_guard(request: Request, call_next):
+    if PUBLIC_DEMO and _blocked_in_public_demo(request.method, request.url.path):
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Not available in the public demo."},
+        )
+    return await call_next(request)
 
 
 # --------------------------------------------------------------------------
