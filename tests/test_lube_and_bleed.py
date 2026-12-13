@@ -14,6 +14,8 @@ which, because the two do completely different things to the fluid column.
 
 from __future__ import annotations
 
+import copy
+
 import pytest
 
 from wellcontrol import examples
@@ -87,8 +89,18 @@ def line_up_to_lubricate(sim: Simulator) -> None:
 
 
 @pytest.fixture(scope="module")
-def at_surface():
+def surfaced_once() -> Simulator:
+    """The migration is about six simulated hours: fly it once per module.
+
+    Every fixture and test below starts from this state, but each takes its
+    own deep copy, so nothing one of them does to the well reaches another.
+    """
     return gas_at_surface()
+
+
+@pytest.fixture(scope="module")
+def at_surface(surfaced_once):
+    return copy.deepcopy(surfaced_once)
 
 
 class TestGettingThereAtAll:
@@ -104,14 +116,14 @@ class TestGettingThereAtAll:
 
 
 @pytest.fixture(scope="module")
-def lubed():
+def lubed(surfaced_once):
     """Returns the simulator and the gas volume it started the method with.
 
     Not the original 20 bbl kick: by the time it is at surface Boyle has taken
     it to four times that, and the method is judged against what is actually
     up there.
     """
-    sim = gas_at_surface()
+    sim = copy.deepcopy(surfaced_once)
     started_with = sim.state.influx_volume_bbl
     line_up_to_lubricate(sim)
     for _ in range(10):
@@ -173,14 +185,17 @@ class TestBullheadingLateDoesNotWork:
     reason it is done early or not at all.
     """
 
-    def test_squeezing_a_surfaced_kick_does_not_push_the_gas_back(self):
+    def test_squeezing_a_surfaced_kick_does_not_push_the_gas_back(
+        self, surfaced_once
+    ):
         """Pump hard on a well whose gas is at surface and watch it achieve
         nothing except pushing mud into the formation.
 
-        A fresh well is built rather than reusing the shared one, because this
-        deliberately over-pressures it and would poison anything downstream.
+        It works on its own copy of the surfaced well rather than the shared
+        one, because this deliberately over-pressures it and would poison
+        anything downstream.
         """
-        sim = gas_at_surface()
+        sim = copy.deepcopy(surfaced_once)
         before_gas = sim._gas_pv
         sim.flow_path.close("choke_1")
         sim.flow_path.open("pump_discharge", "standpipe_valve")

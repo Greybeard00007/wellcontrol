@@ -496,4 +496,5 @@ def test_simulator_view_renders():
     assert not app.exception, f"simulator view raised: {app.exception}"
     assert any("Well Control Simulator" in str(t.value) for t in app.title)
     # Check scenario launch buttons are present
-    assert len(app.link_button) >= 7
+    # AppTest has no typed accessor for link buttons; the generic query does.
+    assert len(app.get("link_button")) >= 7
