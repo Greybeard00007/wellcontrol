@@ -98,6 +98,18 @@ Open `http://127.0.0.1:8000` (or double-click **`Launch Simulator.bat`** on Wind
 18. **Oil-Based Mud (OBM) Gas Solubility & Flash Breakout Engine** — Downhole PVT methane dissolution model in hydrocarbon base oil. Conceals influx downhole with only ~12% liquid swelling volume and near-zero pit gain, followed by rapid, violent methane breakout above the bubble point (1,500 psia) as gas flashes out of solution near surface.
 19. **Certified Kill Plot & Audit Title Block (`plot_kill`, `plot_session_kill`, `save_kill_plot`)** — Standardized oilfield engineering certification title block stamped onto every diagnostic kill plot (both theoretical method plans and live simulator runs). Displays **Student Name**, **Instructor / Assessor Name**, **Complication / Incident**, **Well Name**, and **Date & Time**, alongside verification standards and grading scores. Supports 1-click high-resolution PNG & vector SVG export from both the student console (`/` Debrief) and instructor master station (`/teacher`).
 
+### Running it on a public URL
+
+The simulator is built for one machine or a classroom, where everyone at the keyboard is trusted. Before exposing it to the internet, start it with public demo mode on:
+
+```bash
+WELLCONTROL_PUBLIC_DEMO=1 uvicorn wellcontrol.sim.api:app --host 127.0.0.1 --port 8000
+```
+
+That refuses the teacher API (`/api/teacher/*`), so visitors can't read or freeze each other's sessions. It also refuses writes and deletes of custom scenarios, which would otherwise land on the server's disk. And it caps live sessions at `WELLCONTROL_MAX_SESSIONS` (default 50), dropping the oldest when a new one arrives. Flying a scenario works exactly as before.
+
+The Streamlit planner links to the simulator at `http://localhost:8000` unless `WELLCONTROL_SIM_URL` is set, which a hosted planner uses to point at the public simulator.
+
 ## Model Context Protocol (MCP) Server for AI Agents
 
 LLMs are notoriously unreliable at oilfield unit conversions, minimum-curvature TVD integration, and directional rounding. `wellcontrol.mcp_server` exposes 5 deterministic tools over stdio so AI agents (Claude Desktop, Cursor, OpenAI Agents SDK, LangGraph) can plan well kills, evaluate CWI stripping/snubbing operations, and fly the simulator:

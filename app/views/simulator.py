@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -27,10 +28,13 @@ st.markdown(
     """
 )
 
-# Backend status check
-simulator_url = "http://localhost:8000"
-crew_url = "http://localhost:8000/crew"
-teacher_url = "http://localhost:8000/teacher"
+# Where the FastAPI simulator lives. Locally that is uvicorn on port 8000; a
+# hosted planner (Streamlit Community Cloud) sets WELLCONTROL_SIM_URL, as an
+# environment variable or a top-level secret, to the public simulator address.
+simulator_url = os.environ.get("WELLCONTROL_SIM_URL", "http://localhost:8000").rstrip("/")
+is_local_simulator = simulator_url.startswith(("http://localhost", "http://127.0.0.1"))
+crew_url = f"{simulator_url}/crew"
+teacher_url = f"{simulator_url}/teacher"
 
 col1, col2, col3 = st.columns(3)
 
@@ -91,10 +95,13 @@ for idx, sc in enumerate(SCENARIOS):
 st.divider()
 
 st.subheader("🖥️ Embedded Simulator Preview")
-st.caption(
-    "If the simulator backend is running locally on port 8000, it can be flown directly below. "
-    "If not yet started, launch it from terminal with: `uvicorn wellcontrol.sim.api:app --reload --port 8000`"
-)
+if is_local_simulator:
+    st.caption(
+        "If the simulator backend is running locally on port 8000, it can be flown directly below. "
+        "If not yet started, launch it from terminal with: `uvicorn wellcontrol.sim.api:app --reload --port 8000`"
+    )
+else:
+    st.caption(f"The simulator is served from {simulator_url}; it can be flown directly below.")
 
 with st.expander("Show Embedded Simulator in Page", expanded=False):
     components.iframe(simulator_url, height=840, scrolling=True)
