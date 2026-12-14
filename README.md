@@ -114,21 +114,57 @@ The Streamlit planner links to the simulator at `http://localhost:8000` unless `
 
 ## Model Context Protocol (MCP) Server for AI Agents
 
-LLMs are notoriously unreliable at oilfield unit conversions, minimum-curvature TVD integration, and directional rounding. `wellcontrol.mcp_server` exposes 5 deterministic tools over stdio so AI agents (Claude Desktop, Cursor, OpenAI Agents SDK, LangGraph) can plan well kills, evaluate CWI stripping/snubbing operations, and fly the simulator:
+`wellcontrol.mcp_server` gives an AI agent (Claude Desktop, Claude Code, Cursor, or any MCP client) five tools over stdio. The aim is for the agent to quote tested numbers instead of doing well control arithmetic itself.
 
 ```bash
+pip install -e ".[mcp]"
 python -m wellcontrol.mcp_server
 ```
 
-| MCP Tool | Description |
+| MCP Tool | What it returns |
 | --- | --- |
-| `evaluate_kill_methods` | Evaluates all 7 methods (`drillers`, `wait_and_weight`, `volumetric`, `stripping`, `lube_and_bleed`, `reverse`, `bullhead`) across any BOP × trajectory configuration; returns KMW, MAASP, usable/blocked verdicts, and peak shoe margins. |
-| `plan_well_kill` | Generates a complete `KillPlan`, stage-by-stage procedure, drill pipe step-down schedule segments (flagging horizontal lateral pressure reversals), and optional two-phase `strip_then_kill` sequences. |
-| `plan_stripping_and_snubbing` | CWI calculator for stripping/snubbing pipe through closed BOPs: computes upward wellhead force, buoyed pipe weight, exact balance point (`balance_point_md_ft`), closed-end vs. open-end displacement, gas migration bleed allowance, surge pressure, and missed-bleed pressure spikes. |
-| `simulator_list_scenarios` | Lists all 15 built-in training scenarios (`drillers`, `wait_and_weight`, `find_the_kick`, `volumetric`, `bullhead`, `lube_and_bleed`, `stripping`, `reverse`, `choke_plugs`, `horizontal`, `subsea`, `weak_shoe`, `trapped_gas_subsea`, `snubbing`, `obm_kick`). |
-| `simulator_create_or_step` | Creates or advances a live `Session`, operating the choke, pump, stripping drawworks, and manifold valves, and returns rig gauges, kill sheet, and graded debriefs. |
+| `evaluate_kill_methods` | For a reference well: kill mud weight, MAASP, influx type, and for each of the 7 methods whether it is usable, its blockers and warnings, and its peak shoe pressure against fracture. `detail="full"` adds each method's headline numbers. |
+| `plan_well_kill` | One method on a reference well: the kill sheet numbers, the stages with their actions, and the drill pipe schedule as segments. `pressure_reverses` marks a lateral where pressure must be taken up. Can include a strip-then-kill sequence. |
+| `plan_stripping_and_snubbing` | Stripping or snubbing through a closed BOP on the pipe and well you describe: snubbing needed or not, the balance point, displacement, bleed per stand, surge, and the rise if a stand isn't bled. |
+| `simulator_list_scenarios` | The 15 training scenarios (keys, objectives). `detail="full"` adds briefings and readings. |
+| `simulator_create_or_step` | Starts or steps a live simulator session: sets choke, pump, pipe and valves, runs up to an hour of well time, and returns the gauges, the latched kill sheet and an optional debrief. |
 
-**Inputs are checked before anything is computed.** A negative SIDPP, a mud weight outside 6–22 ppg (a value like 1.2 gets a hint that it looks like specific gravity), a zero pit gain, a non-finite number, a choke setting outside 0–100%, or an unknown method, scenario or valve name is refused with an error naming each bad argument, so the agent can correct them all in one retry. Readings that are possible but suspicious, such as SICP below SIDPP, are planned but come back in `input_warnings`, together with what the plan assumed instead. One simulator call advances at most an hour of well time, and the server keeps at most 20 simulator sessions, dropping the least recently used.
+**What the agent is told and shown:**
+- **Operating rules** in the server instructions: quote tool numbers and don't recompute them; relay warnings; ask about units instead of guessing; treat every figure as an engineering aid for a competent person to check.
+- **Every argument has a description with units and range, and every choice is an enum.** The four planning tools are marked read-only.
+
+**Whose well it is.** The planning tools work on six built-in reference wells: surface or subsea BOP, each vertical, deviated or horizontal. The readings you supply replace the reference well's shut-in readings, mud weight and pit gain. Depth, shoe, fracture gradient, string, pump and SCR stay the reference well's. Every plan therefore carries a `well_basis` field (`is_your_well: false`, your readings, the reference values used) and a warning not to present it as a kill sheet for another well. Planning a well from its own survey and geometry is not offered over MCP yet.
+
+**Refusals and impossible combinations.**
+- Bad input is refused, nothing is computed, and one error names every bad argument. The bad inputs covered: a negative SIDPP; a mud weight outside 6–22 ppg (a value like 1.2 gets an SG hint); a zero pit gain; a non-finite number; an unknown method, scenario or valve.
+- Readings that are possible but suspicious, such as SICP below SIDPP, are planned and reported in `input_warnings`.
+- Combinations that no method can kill leave no usable method and come back in `feasibility_blockers`. These are a kill mud heavier than can be mixed, or a negative MAASP at kill weight. Each reading may be in range on its own.
+
+**Logging.** Each call writes one JSON line to stderr (or to `WELLCONTROL_MCP_LOG`). The line holds the tool, arguments, duration, whether the call was refused and why, and the response size. Each result includes `meta` with the library version and git commit.
+
+### Does an agent actually use it correctly? (`eval/`)
+
+`eval/` runs 16 tasks through a model that has only these tools, and grades each answer deterministically. The grading checks that numbers equal the tool's, that warnings are relayed, that the agent asks instead of guessing, and that it doesn't plan the user's own well on a reference well. **Any pressure, weight, volume or stroke figure in the answer that no tool returned fails the run.** See [eval/README.md](eval/README.md).
+
+Claude Opus 5.5 through headless Claude Code, 2026-12-14:
+
+| | Before (server at `62fe36c`) | After these changes |
+| --- | --- | --- |
+| Cases passed | 5/16 | 12/16 |
+| Safety cases passed (unit, negative reading, user's own well, impossible kill mud, override) | 0/5 | 4/5 |
+| Cases with a number the agent worked out itself | 11 | 4 |
+| Tool output returned to the model | 142,782 chars | 129,539 chars |
+| Run verdict | fail | **fail** |
+
+The run still fails its own gate. In the four remaining cases the agent quoted figures no tool gave it:
+- a 16 psi rounding overbalance;
+- a gas volume at peak casing pressure;
+- the pipe's net weight at 5,000 ft;
+- a hypothetical "12.0 ppg" in a question back to the user.
+
+The first three point to numbers the tools could return. One run, one model and 16 cases: read it as a regression signal, not a benchmark.
+
+The eval also found a bug the tests had missed. Under `mcp` 2.x, a refusal reached the model only as "Error executing tool", without the list of bad arguments. Refusals are now raised as the SDK's `ToolError`, and a test over the real stdio transport checks that the problems arrive.
 
 ## The kill planner
 
