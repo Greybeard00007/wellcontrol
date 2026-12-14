@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 _APP = Path(__file__).resolve().parent.parent
 if str(_APP) not in sys.path:
@@ -104,4 +103,4 @@ else:
     st.caption(f"The simulator is served from {simulator_url}; it can be flown directly below.")
 
 with st.expander("Show Embedded Simulator in Page", expanded=False):
-    components.iframe(simulator_url, height=840, scrolling=True)
+    st.iframe(simulator_url, height=840)
