@@ -31,6 +31,19 @@ mud, and in oil-based mud dissolve entirely.
 
 **Gas is ideal and isothermal.** Real gas cools as it expands. Ignoring that
 slightly over-estimates expansion, which errs toward caution.
+
+## Choke line friction (subsea)
+
+Returns come up the choke line, and its friction (CLFP) acts on the annulus.
+The choke takes it off: the choke gauge reads the static casing pressure less
+CLFP. The drill pipe target is untouched, because drill pipe pressure sets
+bottomhole pressure from the string side.
+
+The choke can only open so far. Whenever the static casing pressure is below
+CLFP -- at start-up if CLFP exceeds SICP, and late in every subsea kill as kill
+mud fills the annulus and the static casing pressure falls toward zero -- the
+choke is fully open and the remainder lands on the well. That excess is added
+to bottomhole pressure, to the shoe, and to the drill pipe gauge, step by step.
 """
 
 from __future__ import annotations
@@ -39,6 +52,7 @@ from dataclasses import dataclass
 
 from .. import rounding
 from ..hydrostatics import expanded_gas_density
+from ..subsea import choke_line_friction_excess, dynamic_casing_pressure
 from ..units import PSI_PER_PPG_FT, psi_to_psia
 from .base import (
     Applicability,
@@ -71,6 +85,9 @@ class Snapshot:
     kill_mud_string_md_ft: float
     kill_mud_annulus_bbl: float
     column: FluidColumn
+    #: Choke line friction the fully open choke cannot take off, psi. It adds
+    #: to bottomhole, shoe and drill pipe pressure. Zero on a surface stack.
+    choke_line_excess_psi: float = 0.0
 
 
 def _solve_influx_volume(
@@ -117,6 +134,58 @@ def _solve_influx_volume(
     volume = max(0.0, min(volume, capacity_above))
     top_md = well.annulus_md_at_volume_from_bottom(volume_below + volume)
     return volume, top_md
+
+
+def _annulus_column(
+    well: WellState,
+    influx_volume_bbl: float,
+    reference_psia: float,
+    pumped: float,
+    annulus_volume: float,
+    kill_in_annulus: float,
+    md_kill_top: float,
+    md_influx_bottom: float,
+    pressure_at_influx: float,
+    kill_mw: float,
+    original_mw: float,
+    hole_md: float,
+) -> tuple[float, float, FluidColumn]:
+    """Influx volume, influx top MD and the annulus column for one step."""
+    if influx_volume_bbl > 0 and pumped < annulus_volume:
+        influx_volume, md_influx_top = _solve_influx_volume(
+            well,
+            influx_volume_bbl,
+            reference_psia,
+            md_influx_bottom,
+            pressure_at_influx,
+        )
+    else:
+        influx_volume = 0.0
+        md_influx_top = md_influx_bottom
+
+    zones: list[Zone] = []
+    if kill_in_annulus > 0:
+        zones.append(Zone(md_kill_top, hole_md, kill_mw, "kill mud"))
+    if md_influx_bottom < md_kill_top:
+        zones.append(
+            Zone(md_influx_bottom, md_kill_top, original_mw, "mud behind influx")
+        )
+    if influx_volume > 0 and md_influx_top < md_influx_bottom:
+        # The bubble lightens as it expands; see expanded_gas_density.
+        zones.append(
+            Zone(
+                md_influx_top,
+                md_influx_bottom,
+                expanded_gas_density(
+                    well.influx_density_ppg, influx_volume_bbl, influx_volume
+                ),
+                "influx",
+            )
+        )
+    if md_influx_top > 0:
+        zones.append(Zone(0.0, md_influx_top, original_mw, "original mud"))
+
+    return influx_volume, md_influx_top, FluidColumn(zones, well.survey)
 
 
 def simulate_circulation(
@@ -170,6 +239,7 @@ def simulate_circulation(
     )
 
     snapshots: list[Snapshot] = []
+    previous_excess = 0.0
 
     for i in range(steps + 1):
         pumped = total_volume_bbl * i / steps
@@ -189,7 +259,6 @@ def simulate_circulation(
             + PSI_PER_PPG_FT * original_mw * (bit_tvd - kill_front_tvd)
         )
         friction = scr + (scr * kill_mw / original_mw - scr) * fraction
-        drill_pipe = formation_pressure - string_hydrostatic + friction - clf
 
         # ---- annulus side -----------------------------------------------
         kill_in_annulus = max(0.0, pumped - string_volume) if use_kill_mud else 0.0
@@ -205,45 +274,47 @@ def simulate_circulation(
             + PSI_PER_PPG_FT * original_mw
             * (well.survey.tvd_at(md_kill_top) - well.survey.tvd_at(md_influx_bottom))
         )
-        pressure_at_influx = formation_pressure - hydrostatic_below
-
-        if influx_volume_bbl > 0 and pumped < annulus_volume:
-            influx_volume, md_influx_top = _solve_influx_volume(
+        # Choke line friction the open choke cannot take off raises bottomhole
+        # pressure, which squeezes the gas, which makes the column heavier and
+        # lowers the casing pressure the well needs -- so the excess and the
+        # influx are solved together. Starts from the previous step's excess;
+        # on a surface stack it is zero and the loop runs once.
+        excess = previous_excess
+        for _ in range(8):
+            pressure_at_influx = formation_pressure + excess - hydrostatic_below
+            influx_volume, md_influx_top, column = _annulus_column(
                 well,
                 influx_volume_bbl,
                 reference_psia,
+                pumped,
+                annulus_volume,
+                kill_in_annulus,
+                md_kill_top,
                 md_influx_bottom,
                 pressure_at_influx,
+                kill_mw,
+                original_mw,
+                hole_md,
             )
-        else:
-            influx_volume = 0.0
-            md_influx_top = md_influx_bottom
-
-        zones: list[Zone] = []
-        if kill_in_annulus > 0:
-            zones.append(Zone(md_kill_top, hole_md, kill_mw, "kill mud"))
-        if md_influx_bottom < md_kill_top:
-            zones.append(
-                Zone(md_influx_bottom, md_kill_top, original_mw, "mud behind influx")
-            )
-        if influx_volume > 0 and md_influx_top < md_influx_bottom:
-            # The bubble lightens as it expands; see expanded_gas_density.
-            zones.append(
-                Zone(
-                    md_influx_top,
-                    md_influx_bottom,
-                    expanded_gas_density(
-                        well.influx_density_ppg, influx_volume_bbl, influx_volume
-                    ),
-                    "influx",
-                )
-            )
-        if md_influx_top > 0:
-            zones.append(Zone(0.0, md_influx_top, original_mw, "original mud"))
-
-        column = FluidColumn(zones, well.survey)
-        casing = column.surface_pressure_for_bottomhole(formation_pressure)
-        shoe = column.pressure_at(shoe_md, casing) if shoe_md is not None else None
+            # The surface pressure that holds bottomhole at formation pressure
+            # with no choke line friction. On a subsea stack the choke takes
+            # CLFP off this; what it cannot take off lands on the well. Only
+            # friction counts: a column already heavier than needed (negative
+            # static casing) is the existing convention, unchanged.
+            static_casing = column.surface_pressure_for_bottomhole(formation_pressure)
+            new_excess = choke_line_friction_excess(max(0.0, static_casing), clf)
+            converged = abs(new_excess - excess) < 0.1
+            excess = new_excess
+            if converged:
+                break
+        previous_excess = excess
+        casing = dynamic_casing_pressure(static_casing, clf)
+        shoe = (
+            column.pressure_at(shoe_md, static_casing + excess)
+            if shoe_md is not None
+            else None
+        )
+        drill_pipe = formation_pressure + excess - string_hydrostatic + friction
 
         snapshots.append(
             Snapshot(
@@ -258,6 +329,7 @@ def simulate_circulation(
                 kill_mud_string_md_ft=kill_front_md,
                 kill_mud_annulus_bbl=kill_in_annulus,
                 column=column,
+                choke_line_excess_psi=excess,
             )
         )
 
@@ -307,6 +379,10 @@ def _common_summary(well: WellState) -> dict[str, object]:
         summary["Choke line friction (psi)"] = rounding.pressure(
             well.effective_choke_line_friction
         )
+        summary["SCR basis"] = "through the riser"
+        summary["Casing at start-up, SICP - CLFP (psi)"] = rounding.pressure(
+            sheet.dynamic_casing_pressure_psi
+        )
     mamw = well.max_allowable_mud_weight_ppg
     if mamw is not None:
         summary["MAMW at shoe (ppg)"] = mamw
@@ -314,6 +390,40 @@ def _common_summary(well: WellState) -> dict[str, object]:
     if maasp is not None:
         summary["MAASP at kill mud weight (psi)"] = maasp
     return summary
+
+
+def _choke_line_verdict(
+    well: WellState,
+    plan: KillPlan,
+    runs: list[tuple[list[Snapshot], float]],
+) -> None:
+    """Report where choke line friction exceeds what the choke can take off.
+
+    ``runs`` pairs each circulation's snapshots with its stroke offset.
+    """
+    clf = well.effective_choke_line_friction
+    if clf <= 0:
+        return
+    hits = [
+        (s.strokes + offset, s.choke_line_excess_psi)
+        for snapshots, offset in runs
+        for s in snapshots
+        if s.choke_line_excess_psi > 0.5
+    ]
+    if not hits:
+        return
+    first_stroke = hits[0][0]
+    worst = max(excess for _, excess in hits)
+    plan.summary["Choke fully open from stroke"] = round(first_stroke)
+    plan.summary["Max extra BHP from choke line friction (psi)"] = round(worst)
+    plan.applicability.warn(
+        f"From stroke {first_stroke:.0f} the casing pressure the well needs is "
+        f"below the {clf:.0f} psi of choke line friction, so the choke is fully "
+        f"open and up to {worst:.0f} psi lands on bottomhole and the shoe. The "
+        "drill pipe gauge reads above the schedule by the same amount and cannot "
+        "be brought down with the choke. Reducing the pump rate reduces the "
+        "friction. The shoe figures in this plan include it."
+    )
 
 
 def _shoe_verdict(well: WellState, plan: KillPlan) -> None:
@@ -405,13 +515,12 @@ class DrillersMethod(KillMethod):
             KillStage(
                 name="1. Bring the pump to kill rate",
                 description=(
-                    "Hold casing pressure constant with the choke while bringing "
-                    f"the pump to {well.slow_circulating_rate.spm:.0f} spm."
+                    f"Bring the pump to {well.slow_circulating_rate.spm:.0f} spm "
+                    f"{sheet.startup_instruction()}."
                 ),
                 actions=[
                     "Open the choke and start the pump slowly.",
-                    "Hold CASING pressure constant at "
-                    f"{well.sicp_psi:.0f} psi throughout the ramp.",
+                    f"Throughout the ramp, keep {sheet.startup_instruction()}.",
                     f"Once at kill rate the drill pipe gauge should read "
                     f"{icp:.0f} psi (ICP).",
                     "If it does not, the slow circulating rate was wrong. Adjust "
@@ -505,6 +614,7 @@ class DrillersMethod(KillMethod):
             ]
             + well.configuration.considerations(),
         )
+        _choke_line_verdict(well, plan, [(first, 0.0), (second, offset)])
         _shoe_verdict(well, plan)
         return plan
 
@@ -602,11 +712,11 @@ class WaitAndWeight(KillMethod):
             KillStage(
                 name="2. Bring the pump to kill rate",
                 description=(
-                    "Hold casing pressure constant with the choke while bringing "
-                    f"the pump to {well.slow_circulating_rate.spm:.0f} spm."
+                    f"Bring the pump to {well.slow_circulating_rate.spm:.0f} spm "
+                    f"{sheet.startup_instruction()}."
                 ),
                 actions=[
-                    "Hold CASING pressure constant during the ramp.",
+                    f"Throughout the ramp, keep {sheet.startup_instruction()}.",
                     f"At kill rate the drill pipe gauge should read {icp:.0f} psi.",
                 ],
             ),
@@ -674,6 +784,7 @@ class WaitAndWeight(KillMethod):
             x_label="Pump strokes",
             notes=notes + well.configuration.considerations(),
         )
+        _choke_line_verdict(well, plan, [(snapshots, 0.0)])
         _shoe_verdict(well, plan)
         return plan
 

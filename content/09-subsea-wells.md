@@ -25,31 +25,88 @@ choke_line_friction_measured(
 the riser, then the same rate through the choke line. The difference is the
 friction. This is part of the pre-drill test programme on every subsea well.
 
-### Correcting the kill sheet
+### Where the friction comes off: the casing gauge, not ICP
 
-Because that friction is already pressing on the formation, holding the normal
-ICP on top of it would over-pressure the well by the whole amount:
+Choke line friction acts on the annulus, so it is the **casing** side that
+changes. The drill pipe target does not, because the drill pipe gauge sets
+bottomhole pressure from the string side, where the choke line does not appear.
+The choke operator simply opens further.
+
+**Bringing the pump up.** On a surface stack, casing pressure is held at SICP
+while the pump comes to kill rate. On a subsea stack, holding the choke gauge at
+SICP would add the whole of the friction to bottomhole pressure. Instead:
+
+- hold the **static kill line gauge** at SICP. The kill line carries no flow, so
+  it reads the annulus at the stack without friction; or, equivalently,
+- hold the **dynamic casing pressure** at SICP − CLFP on the choke gauge.
+
+Once the pump is at rate and the pressure is stable, swap to the drill pipe
+gauge. It reads ICP, the same as on a surface stack:
 
 ```
-ICP_subsea = SIDPP + SCR − CLF
+ICP_subsea = SIDPP + SCR (through the riser)
+Dynamic casing pressure at start-up = SICP − CLFP
 ```
 
 ```python
 from wellcontrol import examples
 
-with_clf = examples.deepwater_kill_sheet(choke_line_friction_psi=350)
-without   = examples.deepwater_kill_sheet(choke_line_friction_psi=0)
+sheet = examples.deepwater_kill_sheet(choke_line_friction_psi=350)
 
-with_clf.initial_circulating_pressure_psi   # 1050 psi
-without.initial_circulating_pressure_psi    # 1400 psi
+sheet.initial_circulating_pressure_psi   # 1400 psi  (500 + 900)
+sheet.dynamic_casing_pressure_psi        # 314 psi   (664 - 350)
 ```
 
-350 psi of over-pressure, applied for every stroke of a very long circulation.
-On a well with a narrow margin that is enough to break down the shoe.
+**If only a choke-line SCR was taken**, it already contains the friction. Back it
+out first, and ICP comes out the same:
 
-The alternative — used where reducing the drill pipe target is awkward — is to
-hold the extra pressure off with the choke instead. One or the other must be
-done.
+```python
+from wellcontrol.subsea import scr_through_riser_from_choke_line
+
+scr_through_riser_from_choke_line(1250, 350)   # 900 psi
+# ICP = SIDPP + (SCR_choke line − CLFP) = 500 + (1250 − 350) = 1400 psi
+```
+
+Subtracting the friction from ICP instead would leave the well underbalanced by
+the whole of it, here 350 psi for the entire first circulation, and the well
+would take another influx.
+
+### When the friction is more than the choke can take off
+
+The choke can only bring casing pressure down to zero. If CLFP is greater than
+SICP, the choke ends fully open and the remainder lands on the well, and on the
+drill pipe gauge with it:
+
+```
+ICP actual = SIDPP + SCR + (CLFP − SICP)
+```
+
+The same thing happens **late in every subsea kill**, however small the
+friction. As kill mud fills the annulus, the casing pressure the well needs
+falls toward zero, and once it drops below CLFP the choke is wide open. From
+then on bottomhole and shoe pressure carry the difference, up to the whole of
+CLFP when kill mud reaches surface. Slowing the pump is the only way to reduce
+it.
+
+On the deepwater reference well, Wait and Weight reaches that point after
+10,571 of 27,339 strokes. By the end, 350 psi of friction is on the well, the
+shoe peaks at 7,854 psi against a fracture pressure of 7,894, and the margin is
+**39 psi**. The worst moment for the shoe is the end of the kill, not the gas
+passing the shoe. `plan_kill` works this out at every step and warns when it
+happens:
+
+```python
+from wellcontrol import examples, plan_kill
+from wellcontrol.wellconfig import WellConfiguration, BOPLocation, Trajectory
+
+well = examples.well_state(
+    WellConfiguration(BOPLocation.SUBSEA, Trajectory.VERTICAL))
+plan = plan_kill(well, "wait_and_weight")
+
+plan.summary["Choke fully open from stroke"]                    # 10571
+plan.summary["Max extra BHP from choke line friction (psi)"]    # 350
+plan.summary["Margin at shoe (psi)"]                            # 39
+```
 
 ### The second alternative: circulate up the riser
 
