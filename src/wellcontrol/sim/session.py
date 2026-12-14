@@ -904,7 +904,7 @@ class Session:
         }
 
     def ai_debrief(self) -> dict:
-        """Automated IADC/IWCF competency scoring, narrative diagnosis, and coaching tips."""
+        """Rule-based scoring, narrative diagnosis, and coaching tips."""
         from .ai_coach import evaluate_student_session
 
         self.advance()

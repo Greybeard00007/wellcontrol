@@ -454,13 +454,13 @@ def debrief(session_id: str, require_kill: bool | None = None) -> dict:
 
 @app.get("/api/sessions/{session_id}/ai-debrief")
 def ai_debrief(session_id: str) -> dict:
-    """AI-powered qualitative assessment, score, and instructor coaching notes."""
+    """Rule-based assessment, score, and instructor coaching notes."""
     return _session(session_id).ai_debrief()
 
 
 @app.get("/api/sessions/{session_id}/metadata")
 def get_session_metadata(session_id: str) -> dict:
-    """Student and certification audit metadata for the kill plot."""
+    """Student and run metadata for the kill plot."""
     session = _session(session_id)
     return {
         "session_id": session.session_id,
@@ -474,7 +474,7 @@ def get_session_metadata(session_id: str) -> dict:
 
 @app.post("/api/sessions/{session_id}/metadata")
 def update_session_metadata(session_id: str, body: SessionMetadataUpdate) -> dict:
-    """Update certification metadata (student name, instructor name, well name, complication, date)."""
+    """Update run metadata (student name, instructor name, well name, complication, date)."""
     session = _session(session_id)
     if body.student_name is not None:
         session.student_name = body.student_name
@@ -508,7 +508,7 @@ def session_kill_plot_png(
     status: str | None = None,
     x_axis: str = "strokes",
 ):
-    """Render high-resolution PNG kill plot stamped with certification audit title block."""
+    """Render high-resolution PNG kill plot stamped with a training-record title block."""
     session = _session(session_id)
     buf = io.BytesIO()
     save_kill_plot(
@@ -544,7 +544,7 @@ def session_kill_plot_svg(
     status: str | None = None,
     x_axis: str = "strokes",
 ):
-    """Render vector SVG kill plot stamped with certification audit title block."""
+    """Render vector SVG kill plot stamped with a training-record title block."""
     session = _session(session_id)
     buf = io.BytesIO()
     save_kill_plot(
@@ -793,7 +793,7 @@ def crew_roles() -> dict:
 
 @app.get("/api/crew/callouts/standard")
 def standard_callouts() -> dict:
-    """Standard IADC/IWCF rig-floor CRM radio callouts."""
+    """Standard rig-floor CRM radio callouts."""
     return {"callouts": STANDARD_CALLOUTS}
 
 

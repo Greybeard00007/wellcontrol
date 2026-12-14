@@ -464,7 +464,7 @@
     <div class="modal-body">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
         <div style="font-size:12px;color:var(--ink-dim)">
-          Official IADC/IWCF competency certification breakdown across all active cohort participants.
+          Rule-based score breakdown across all active cohort participants. Not a certification.
         </div>
         <a href="/api/teacher/gradebook.csv" target="_blank" style="text-decoration:none">
           <button class="success">📥 Download CSV Gradebook</button>
@@ -479,11 +479,11 @@
               <th style="padding:8px">Scenario</th>
               <th style="padding:8px;text-align:center">AI Score</th>
               <th style="padding:8px;text-align:center">Grade</th>
-              <th style="padding:8px">IWCF Status</th>
+              <th style="padding:8px">Outcome</th>
               <th style="padding:8px;text-align:center">Well Killed</th>
               <th style="padding:8px;text-align:right">Shoe Margin</th>
               <th style="padding:8px;text-align:right">Max BHP Departure</th>
-              <th style="padding:8px;text-align:center">Certified Kill Plot</th>
+              <th style="padding:8px;text-align:center">Kill Plot</th>
             </tr>
           </thead>
           <tbody id="gradebook-tbody">
@@ -605,7 +605,7 @@
 
           <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
             <input type="checkbox" id="sb-require-kill" style="cursor:pointer">
-            <label for="sb-require-kill" style="font-size:12px;font-weight:600;cursor:pointer">Require Complete Well Kill to Pass (IADC/IWCF Standard)</label>
+            <label for="sb-require-kill" style="font-size:12px;font-weight:600;cursor:pointer">Require Complete Well Kill to Pass </label>
           </div>
         </div>
 
@@ -859,7 +859,7 @@ function renderSessions() {
               <button style="background:#1d4ed8;color:#fff;border-color:#3b82f6" title="Join as Collaborative Crew Member or Coach">👥 Crew</button>
             </a>
             <a href="/api/sessions/${s.session_id}/kill-plot.png" target="_blank" style="text-decoration:none">
-              <button style="background:#1e293b;color:#38bdf8;border-color:#38bdf8" title="View official certified kill plot with Student, Instructor, Complication, Well & Date">📈 Plot</button>
+              <button style="background:#1e293b;color:#38bdf8;border-color:#38bdf8" title="View kill plot with Student, Instructor, Complication, Well & Date">📈 Plot</button>
             </a>
             <button onclick="endSession('${s.session_id}')" title="Terminate session" style="color:#ef4444;background:transparent;border-color:transparent;padding:6px 8px">✕</button>
           </div>
@@ -1037,7 +1037,7 @@ async function updateWhiteboardContent(s) {
   }
   $("wb-teaching-note").innerHTML = commentary;
 
-  // Fetch AI Coaching debrief & scoring
+  // Fetch rule-based debrief & scoring
   try {
     const ai = await api(`/api/sessions/${s.session_id}/ai-debrief`);
     if ($("wb-ai-score-pill")) {
@@ -1219,7 +1219,7 @@ async function loadGradebook() {
           <td style="padding:8px;text-align:right" class="mono">${e.max_bhp_excursion_psi} psi</td>
           <td style="padding:8px;text-align:center">
             <a href="/api/sessions/${e.session_id}/kill-plot.png" target="_blank" style="text-decoration:none">
-              <button style="font-size:11px;padding:3px 8px;background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;border-radius:4px;cursor:pointer" title="View official certified kill plot">📈 Plot PNG</button>
+              <button style="font-size:11px;padding:3px 8px;background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;border-radius:4px;cursor:pointer" title="View kill plot">📈 Plot PNG</button>
             </a>
           </td>
         </tr>

@@ -152,19 +152,19 @@ Modelling all of them is more realistic and more tedious.
 
 ## 4. Screens & Cyber-Rig Workstation Suite
 
-The student switches between panels; an instructor can monitor all students from `/teacher` or coordinate multi-role team drills via `/crew`. All screens are styled in an authentic brushed stainless steel and machined satin aluminum chassis (`--steel-grain` micro-striations, `--metal-plate` anisotropic specular multi-stop sheen, 3D CNC-milled beveled chamfers, corner allen socket-cap screws, concentric dual-metal brass & chrome dial bezels, tubular chrome grab handles, and high-contrast stamped enamel typography), with the physical SWACO choke panel retaining its authentic orange console face and recessed black instrument bays.
+The student switches between panels; an instructor can monitor all students from `/teacher` or coordinate multi-role team drills via `/crew`. All screens are styled in a brushed stainless steel and machined satin aluminum chassis (`--steel-grain` micro-striations, `--metal-plate` anisotropic specular multi-stop sheen, 3D CNC-milled beveled chamfers, corner allen socket-cap screws, concentric dual-metal brass & chrome dial bezels, tubular chrome grab handles, and high-contrast stamped enamel typography), with the remote choke panel keeping an orange console face and recessed black instrument bays.
 
 | Screen | Shows | Controls |
 | --- | --- | --- |
 | **Driller's console** (`driller`) | Standpipe pressure, SPM, pit gain, differential flow, stroke counters, hookload, bit depth, pipe moved, displacement | Pump start/stop, SPM, kill rate / drilling presets, stripping rate |
 | **Choke panel** (`choke`) | Four-dial instrument scan (Drill Pipe PSI, Casing PSI, Pump Strokes, Choke Position %), downhole pressure strip charts, surface pressure trends, status lamps | Choke open/close/jog (-2/+2), pump speed, procedural mechanical rig audio toggle |
-| **EDR Trends** (`edr`) | Customizable multi-pen trend recorder (Pason/Totco style): SPP, SICP, SPM, pit gain, Δflow, hookload, trip tank, choke %, downhole pressures; split tracks & overlay; time window zoom; cursor scrub | Pen toggles, presets (Drilling, Kick, Kill, Tripping), mode & span selectors, CSV telemetry export |
-| **BOP control console** (`bop`) | Dual-mode blowout preventer interface: (1) Surface Koomey Type 80 Remote Control Console (API 16D) with 4 chrome gauges, sight glass, triplex charge pumps, 4-way rotary levers, hazard-guarded shear ram, HCR wing modules, and 12-bottle nitrogen accumulator bank; (2) Subsea Electro-Hydraulic MUX Terminal (API 16D/53) with dual MUX pods, hydraulic readbacks, PT-1/PT-2 telemetry, stack elevation, and guarded EDS disconnect | Toggle Surface Koomey / Subsea MUX, operate 4-way valve levers, switch MUX pods, trigger emergency EDS disconnect |
-| **Standpipe & Choke/Kill Manifolds** (`manifolds`) | API Spec 16C piping mimics with digital Tap 1 / Tap 2 pressure gauges, triplex mud pumps MP1 & MP2, mud-gas separator (poor boy degasser) lines, emergency bypass, and scrollable all-valves lineup panel | Click any handwheel or gate valve to open/shut, operate manifold crossover & bleed lines |
-| **Mud Pits & Trip Tank** (`pits`) | Full API Spec 13C / IADC PVT workstation featuring live active mud volume (bbl), pit gain/loss with auto-alarming, differential flow (bpm), 50-bbl calibrated trip tank with 0.5-bbl graduations and float indicator, venturi mixing hopper, and an 8-column Stand-by-Stand tripping sheet with auto-logging and swabbing diagnostics | Zero pit/trip tank, refill trip tank, line up trip tank to annulus, adjust high/low PVT alarm limits, set mud weight via mixing hopper, record tripping stands |
+| **EDR Trends** (`edr`) | Customizable multi-pen trend recorder: SPP, SICP, SPM, pit gain, Δflow, hookload, trip tank, choke %, downhole pressures; split tracks & overlay; time window zoom; cursor scrub | Pen toggles, presets (Drilling, Kick, Kill, Tripping), mode & span selectors, CSV telemetry export |
+| **BOP control console** (`bop`) | Dual-mode blowout preventer interface: (1) Surface Remote Control Console with 4 chrome gauges, sight glass, triplex charge pumps, 4-way rotary levers, hazard-guarded shear ram, HCR wing modules, and 12-bottle nitrogen accumulator bank; (2) Subsea Electro-Hydraulic MUX Terminal with dual MUX pods, hydraulic readbacks, PT-1/PT-2 telemetry, stack elevation, and guarded EDS disconnect | Toggle Surface / Subsea MUX, operate 4-way valve levers, switch MUX pods, trigger emergency EDS disconnect |
+| **Standpipe & Choke/Kill Manifolds** (`manifolds`) | Piping mimics with digital Tap 1 / Tap 2 pressure gauges, triplex mud pumps MP1 & MP2, mud-gas separator (poor boy degasser) lines, emergency bypass, and scrollable all-valves lineup panel | Click any handwheel or gate valve to open/shut, operate manifold crossover & bleed lines |
+| **Mud Pits & Trip Tank** (`pits`) | PVT workstation featuring live active mud volume (bbl), pit gain/loss with auto-alarming, differential flow (bpm), 50-bbl calibrated trip tank with 0.5-bbl graduations and float indicator, venturi mixing hopper, and an 8-column Stand-by-Stand tripping sheet with auto-logging and swabbing diagnostics | Zero pit/trip tank, refill trip tank, line up trip tank to annulus, adjust high/low PVT alarm limits, set mud weight via mixing hopper, record tripping stands |
 | **Well schematic** (`well`) | Full CAD cross-sectional architecture: always-visible 9-5/8" casing, guide shoe, cement sheath, open hole, 4-tier geological lithology (Tertiary Sand, Marine Shale, Carbonate, Payzone Sandstone) with pressure gradients, satin chrome drill string with hollow inner bore displaying circulating mud stream, BHA drill collars, rotary tri-cone bit with nozzles, Taylor gas bubble dynamics, dedicated MD depth scale ruler, right-margin depth callout badges, real-time downhole HUD (BHP, pore pressure, shoe vs MAASP, hydrostatics, influx height), and annular fluid stratification table | Toggle Real-Rig Blind Telemetry vs. Training Influx Reveal (`[👁️ Reveal Influx]` / `[🔒 Rig Blind Mode]`), pop out detached window |
 | **Kill sheet** (`sheet`) | The plan the student made, target vs actual, live DP step-down schedule | Solved from student's latched shut-in readings (`SIDPP`, `SICP`, `pit gain`) |
-| **Debrief** (`debrief`) | Automated scoring, BHP trace vs target, event log, IADC/IWCF verdict, certified kill plot with metadata title block (student, instructor, complication, well, date) | Re-score against strict/custom rules, download certified PNG/SVG plot |
+| **Debrief** (`debrief`) | Automated scoring, BHP trace vs target, event log, rule-based verdict, kill plot with metadata title block (student, instructor, complication, well, date) | Re-score against strict/custom rules, download PNG/SVG plot |
 | **Guide & Coach** (`guide`) | Step-by-step checklist, live operation status, method rules | Live procedural guide and operational coaching tips |
 | **Teacher Console** (`/teacher`) | Multi-student live grid, BHP, shoe margin, alarms, whiteboard mode with live multiphase fluid column | Master freeze/resume, live fault injector, whiteboard mode, cohort gradebook export |
 | **Crew CRM Console** (`/crew`) | Dedicated multi-user rig stations (Driller, Choke, Toolpusher, Mud Engineer, Observer) with WebSocket sync | Station-specific controls, role permission gating, VHF intercom radio callouts |
@@ -312,9 +312,8 @@ Each stage is useful on its own and de-risks the next.
    multi-student telemetry grid, remote master freeze / whiteboard mode, live
    runtime fault injector, cohort gradebook export (JSON and RFC 4180 CSV), and
    scrubbable flight-recorder run replay.
-7. ~~**AI-Powered Assessment & Coaching Engine (`sim/ai_coach.py`).**~~ **Done.**
-   Quantitative 0–100 scoring, letter grades (A+ to FAIL), IADC/IWCF Level 3/4
-   standard grading, category breakdown, point deductions, trainee strengths, and
+7. ~~**Rule-based Assessment & Coaching (`sim/ai_coach.py`).**~~ **Done.**
+   Quantitative 0–100 scoring, letter grades (A+ to FAIL), no language model, category breakdown, point deductions, trainee strengths, and
    chronological coaching timelines.
 8. ~~**Zero-Dependency Rig Procedural Audio.**~~ **Done.** 100% offline procedural
    Web Audio engine synthesizing triplex mud pump thumps, choke fluid/gas shearing
@@ -325,8 +324,7 @@ Each stage is useful on its own and de-risks the next.
    dampeners, active agitated mud pits, calibrated trip tank with sight glass,
    surface and deepwater subsea BOP stacks with dual pods, and rock stratigraphy.
 10. ~~**Crew CRM & Collaborative Multiplayer Mode (`/crew`).**~~ **Done.**
-    Real-time multi-student team training conforming to IADC WellSharp and IWCF
-    Level 4 crew standards. Distributes operational control across dedicated
+    Real-time multi-student team training. Distributes operational control across dedicated
     rig-floor stations (Driller, Choke Operator, Toolpusher, Mud Engineer, Observer)
     with WebSocket state synchronization, role permission enforcement, tactical
     rig walkie-talkie / intercom callouts, and audio squelch/chimes.

@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Well Control Simulator</title>
 <style>
-  /* Cyberbase Driller Cockpit & Heavy Industrial NEMA/Koomey Console Theme.
-     Modelled after authentic ruggedized Cyberbase stations and API 53 control panels:
+  /* Driller Cockpit & Heavy Industrial NEMA Console Theme.
+     Modelled after ruggedized driller's chair stations and BOP control panels:
      brushed stainless steel, bead-blasted aluminum, hex socket cap screws,
      backlit annunciator matrix tiles, and 2-handed guarded switchgear. */
   :root {
     --bg: radial-gradient(circle at 50% 25%, #242c38 0%, #131922 60%, #080b0f 100%);
-    --panel: #9ca6b1;           /* authentic brushed stainless steel */
+    --panel: #9ca6b1;           /* brushed stainless steel */
     --panel-header: #bcc7d2;    /* chamfered steel bezel frame */
     --steel-grain: repeating-linear-gradient(90deg, rgba(255,255,255,0.08) 0px, rgba(255,255,255,0.08) 1px, transparent 1px, transparent 3px),
                    repeating-linear-gradient(0deg, rgba(0,0,0,0.05) 0px, rgba(0,0,0,0.05) 1px, transparent 1px, transparent 2px);
@@ -484,7 +484,7 @@
   }
 
   /* =========================================================================
-     CYBERBASE DRILLER COCKPIT & HEAVY INDUSTRIAL NEMA THEME (Images 1 - 4)
+     DRILLER COCKPIT & HEAVY INDUSTRIAL NEMA THEME
      ========================================================================= */
 
   /* Heavy Industrial Hex Socket Cap Screws */
@@ -499,8 +499,8 @@
     background: #090d14; clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
   }
 
-  /* Cyberbase Canopy Hood Enclosure (Image 1) */
-  .cyberbase-hood {
+  /* Driller's chair Canopy Hood Enclosure */
+  .chair-hood {
     display: none;
     background: 
       radial-gradient(ellipse at top center, rgba(56, 189, 248, 0.04) 0%, transparent 60%),
@@ -515,21 +515,21 @@
     padding: 10px;
     position: relative;
   }
-  body.cyberbase-dual .cyberbase-hood { display: block; }
-  body.cyberbase-dual #tabs, body.cyberbase-dual main { display: none; }
+  body.chair-dual .chair-hood { display: block; }
+  body.chair-dual #tabs, body.chair-dual main { display: none; }
 
-  .cyberbase-canopy-top {
+  .chair-canopy-top {
     display: flex; align-items: center; justify-content: space-between;
     padding: 6px 14px; margin-bottom: 8px;
     background: linear-gradient(180deg, #2b3644 0%, #1c232d 100%);
     border: 1px solid #475569; border-radius: 4px;
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 4px rgba(0,0,0,0.4);
   }
-  .cyberbase-canopy-title {
+  .chair-canopy-title {
     font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
     color: #e2e8f0; display: flex; align-items: center; gap: 8px;
   }
-  .cyberbase-top-actions { display: flex; align-items: center; gap: 8px; }
+  .chair-top-actions { display: flex; align-items: center; gap: 8px; }
   .cyber-btn {
     padding: 4px 10px; font-size: 11px; font-weight: 700; text-transform: uppercase;
     letter-spacing: 0.05em; border-radius: 3px; cursor: pointer;
@@ -539,15 +539,15 @@
   }
 
   /* Dual Screen Cockpit Grid with Tactical Armrests */
-  .cyberbase-cockpit-grid {
+  .chair-cockpit-grid {
     display: grid; grid-template-columns: 140px 1fr 1fr 140px; gap: 10px;
   }
   @media (max-width: 1300px) {
-    .cyberbase-cockpit-grid { grid-template-columns: 1fr 1fr; }
+    .chair-cockpit-grid { grid-template-columns: 1fr 1fr; }
     .cyber-armrest { display: none; }
   }
   @media (max-width: 1050px) {
-    .cyberbase-cockpit-grid { grid-template-columns: 1fr; }
+    .chair-cockpit-grid { grid-template-columns: 1fr; }
   }
 
   .cyber-bay {
@@ -592,8 +592,8 @@
   .bay-screen-viewport .screen { display: block !important; }
   .bay-screen-viewport .cols { grid-template-columns: 1fr; }
 
-  /* Cyberbase Lower Instrument & Backup Bridge (Image 1 & 2) */
-  .cyberbase-lower-bridge {
+  /* Driller's chair Lower Instrument & Backup Bridge */
+  .chair-lower-bridge {
     margin-top: 10px;
     padding: 10px 18px;
     background: linear-gradient(180deg, #2b3543 0%, #192028 60%, #12161c 100%);
@@ -646,21 +646,21 @@
     transform: translateY(-28px) rotateX(70deg);
     opacity: 0.85; pointer-events: auto;
   }
-  .btn-cyberbase-eds {
+  .btn-chair-eds {
     background: radial-gradient(circle, #ef4444 0%, #b91c1c 70%, #7f1d1d 100%);
     color: #fff; border: 2px solid #fca5a5;
     border-radius: 4px; padding: 10px 22px; font-size: 14px; font-weight: 900;
     letter-spacing: 0.1em; cursor: pointer;
     box-shadow: 0 4px 8px rgba(0,0,0,0.6), inset 0 2px 4px rgba(255,255,255,0.4);
   }
-  .btn-cyberbase-eds:active { transform: translateY(2px); box-shadow: inset 0 3px 6px rgba(0,0,0,0.8); }
+  .btn-chair-eds:active { transform: translateY(2px); box-shadow: inset 0 3px 6px rgba(0,0,0,0.8); }
   .eds-title-tag {
     font-size: 9px; font-weight: 800; color: #f87171; letter-spacing: 0.08em;
     text-transform: uppercase; margin-top: 4px;
   }
 
   /* =========================================================================
-     TWO-HANDED API 53 / 16D MASTER INTERLOCK STATION (Images 3 & 4)
+     TWO-HANDED MASTER INTERLOCK STATION
      ========================================================================= */
   .master-interlock-deck {
     margin: 10px 0 14px;
@@ -735,8 +735,8 @@
   }
   .latch-toggle-label:hover { border-color: #475569; }
 
-  /* ================= SWACO HYDRAULIC CHOKE CONSOLE (Image 2) ================= */
-  .swaco-console-card {
+  /* ================= HYDRAULIC CHOKE CONSOLE ================= */
+  .rcp-console-card {
     background: var(--metal-brushed);
     border: 1px solid #55606e;
     border-radius: 8px;
@@ -751,7 +751,7 @@
     margin-bottom: 14px;
     color: #0f172a;
   }
-  .swaco-hazard-bumper {
+  .rcp-hazard-bumper {
     height: 14px;
     background: repeating-linear-gradient(45deg, #eab308, #eab308 12px, #111 12px, #111 24px);
     border: 1px solid #000;
@@ -759,112 +759,112 @@
     margin: 10px 0 6px 0;
     box-shadow: inset 0 1px 3px rgba(0,0,0,0.8);
   }
-  .swaco-title-bar {
+  .rcp-title-bar {
     display: flex; align-items: center; justify-content: space-between;
     background: linear-gradient(180deg, #38424f 0%, #1e252e 100%);
     border: 1.5px solid #5a6675;
     border-radius: 4px; padding: 6px 14px; margin-bottom: 12px;
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 4px rgba(0,0,0,0.5);
   }
-  .swaco-title-text {
+  .rcp-title-text {
     font-size: 12px; font-weight: 800; letter-spacing: 0.1em;
     color: #f8fafc; text-transform: uppercase;
     display: flex; align-items: center; gap: 8px;
   }
-  .swaco-model-tag {
+  .rcp-model-tag {
     font-size: 10px; font-family: Consolas, monospace; color: #38bdf8;
     background: #0b1016; padding: 2px 7px; border-radius: 3px; border: 1px solid #1e293b;
   }
-  .swaco-dials-row {
+  .rcp-dials-row {
     display: grid; grid-template-columns: 1fr 120px 1fr; gap: 10px; align-items: center;
     background: #0c1117; padding: 10px; border-radius: 6px; border: 1.5px solid #283442;
     margin-bottom: 12px;
   }
   @media (max-width: 600px) {
-    .swaco-dials-row { grid-template-columns: 1fr; }
+    .rcp-dials-row { grid-template-columns: 1fr; }
   }
-  .swaco-air-gauge {
+  .rcp-air-gauge {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 6px; background: #131a22; border-radius: 50%; width: 100px; height: 100px;
     border: 3px solid #64748b; box-shadow: inset 0 2px 6px rgba(0,0,0,0.8); margin: 0 auto;
   }
-  .swaco-counters-grid {
+  .rcp-counters-grid {
     display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
     margin-bottom: 12px;
   }
   @media (max-width: 650px) {
-    .swaco-counters-grid { grid-template-columns: 1fr; }
+    .rcp-counters-grid { grid-template-columns: 1fr; }
   }
-  .swaco-counter-box {
+  .rcp-counter-box {
     background: #070a0e; border: 1.5px solid #283442; border-radius: 5px;
     padding: 8px 10px; text-align: center; box-shadow: inset 0 2px 6px rgba(0,0,0,0.85);
   }
-  .swaco-counter-box .swaco-box-lbl {
+  .rcp-counter-box .rcp-box-lbl {
     font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
     color: #94a3b8; margin-bottom: 4px;
   }
-  .swaco-counter-box .swaco-box-val {
+  .rcp-counter-box .rcp-box-val {
     font: 700 24px/1.1 Consolas, "Liberation Mono", ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
     color: #38f87b; text-shadow: 0 0 10px rgba(56, 248, 123, 0.4);
     background: #030507; padding: 4px 6px; border-radius: 3px; border: 1px solid #18222d;
   }
-  .swaco-counter-box.amber .swaco-box-val {
+  .rcp-counter-box.amber .rcp-box-val {
     color: #fbbf24; text-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
   }
-  .swaco-counter-box.cyan .swaco-box-val {
+  .rcp-counter-box.cyan .rcp-box-val {
     color: #38bdf8; text-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
   }
-  .swaco-actuator-deck {
+  .rcp-actuator-deck {
     display: grid; grid-template-columns: 180px 1fr; gap: 12px;
     background: #0e141c; padding: 12px; border-radius: 6px; border: 1.5px solid #283442;
     margin-bottom: 10px; align-items: center;
   }
   @media (max-width: 680px) {
-    .swaco-actuator-deck { grid-template-columns: 1fr; }
+    .rcp-actuator-deck { grid-template-columns: 1fr; }
   }
-  .swaco-speed-box {
+  .rcp-speed-box {
     background: #151d27; padding: 8px 10px; border-radius: 5px; border: 1px solid #334155;
     text-align: center;
   }
-  .swaco-knob-container {
+  .rcp-knob-container {
     display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 6px;
   }
-  .swaco-speed-btn {
+  .rcp-speed-btn {
     font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 3px;
     background: #1e293b; color: #94a3b8; border: 1px solid #475569; cursor: pointer;
   }
-  .swaco-speed-btn.active {
+  .rcp-speed-btn.active {
     background: #0284c7; color: #fff; border-color: #38bdf8;
     box-shadow: 0 0 8px rgba(56,189,248,0.5);
   }
-  .swaco-lever-assembly {
+  .rcp-lever-assembly {
     display: flex; flex-direction: column; align-items: center; gap: 6px;
   }
-  .swaco-lever-track {
+  .rcp-lever-track {
     display: flex; align-items: center; justify-content: space-between;
     width: 100%; max-width: 320px; background: #06090e; border: 2px solid #334155;
     border-radius: 30px; padding: 4px; box-shadow: inset 0 2px 8px rgba(0,0,0,0.8);
   }
-  .swaco-lever-handle-btn {
+  .rcp-lever-handle-btn {
     flex: 1; padding: 8px 4px; font-size: 11px; font-weight: 800;
     text-transform: uppercase; letter-spacing: 0.05em; border: none;
     border-radius: 20px; cursor: pointer; color: #94a3b8; background: transparent;
     transition: all 0.1s ease; user-select: none;
   }
-  .swaco-lever-handle-btn.close:active, .swaco-lever-handle-btn.close.active {
+  .rcp-lever-handle-btn.close:active, .rcp-lever-handle-btn.close.active {
     background: radial-gradient(circle, #ef4444 0%, #b91c1c 100%);
     color: #fff; box-shadow: 0 0 12px #ef4444;
   }
-  .swaco-lever-handle-btn.hold {
+  .rcp-lever-handle-btn.hold {
     background: #1e293b; color: #cbd5e1; border: 1px solid #475569;
   }
-  .swaco-lever-handle-btn.open:active, .swaco-lever-handle-btn.open.active {
+  .rcp-lever-handle-btn.open:active, .rcp-lever-handle-btn.open.active {
     background: radial-gradient(circle, #22c55e 0%, #15803d 100%);
     color: #fff; box-shadow: 0 0 12px #22c55e;
   }
 
-  /* ================= CYBERBASE OVERHEAD ANNUNCIATOR ALARM MATRIX ================= */
+  /* ================= OVERHEAD ANNUNCIATOR ALARM MATRIX ================= */
   .cb-annunciator-matrix {
     display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
     background: #0b0f14; padding: 6px 12px; border-radius: 4px;
@@ -908,7 +908,7 @@
   .cb-ack-btn:hover { background: #4b5563; }
   .cb-ack-btn.silenced { color: #94a3b8; border-color: #374151; }
 
-  /* ================= CYBERBASE ARMREST CONTROL STATIONS ================= */
+  /* ================= ARMREST CONTROL STATIONS ================= */
   .cyber-armrest {
     background: linear-gradient(180deg, #1e2633 0%, #141a22 100%);
     border: 2px solid #334155; border-radius: 6px; padding: 8px 10px;
@@ -951,7 +951,7 @@
     animation: gasPulse 2.2s infinite ease-in-out;
   }
 
-  /* IADC / IWCF Industrial Clipboard Styling for #s-sheet */
+  /* Industrial Clipboard Styling for #s-sheet */
   .clipboard-frame {
     background: linear-gradient(180deg, #242c37 0%, #171d24 100%);
     border: 3px solid #3d4a5c;
@@ -1116,7 +1116,7 @@
   <span class="pill warn" id="obmpill" style="display:none">OBM Mud (Gas Dissolved)</span>
   <span class="pill bad" id="breakoutpill" style="display:none">⚠️ OBM Flash Breakout!</span>
   <div class="cockpit-mode-pills">
-    <button id="btn-mode-dual" class="mode-pill active" title="Cyberbase Twin-Screen Cockpit (Dual Glass Displays)">🖥️ Dual Cockpit</button>
+    <button id="btn-mode-dual" class="mode-pill active" title="Twin-Screen Cockpit (Dual Glass Displays)">🖥️ Dual Cockpit</button>
     <button id="btn-mode-single" class="mode-pill" title="Single Focused Station View">🔍 Single Screen</button>
   </div>
   <span class="grow"></span>
@@ -1202,22 +1202,22 @@
   <button id="restart">Restart</button>
 </header>
 
-<!-- ================== CYBERBASE DUAL-SCREEN COCKPIT HOOD (Image 1) ================== -->
-<div id="cyberbase-deck" class="cyberbase-hood">
-  <div class="cyberbase-canopy-top">
-    <div class="cyberbase-canopy-title">
+<!-- ================== DUAL-SCREEN COCKPIT HOOD ================== -->
+<div id="chair-deck" class="chair-hood">
+  <div class="chair-canopy-top">
+    <div class="chair-canopy-title">
       <span class="screw-dot"></span>
-      <span>CYBERBASE DRILLER WORKSTATION &bull; DUAL HIGH-RESOLUTION CONSOLE</span>
+      <span>DRILLER WORKSTATION &bull; DUAL HIGH-RESOLUTION CONSOLE</span>
       <span class="screw-dot"></span>
     </div>
-    <div class="cyberbase-top-actions">
+    <div class="chair-top-actions">
       <button id="btn-rigfloor-dual" class="cyber-btn" title="Open Display 1 & Display 2 on separate physical monitors">🗔 Dual Rig Screens</button>
       <button id="btn-cockpit-swap" class="cyber-btn" title="Swap Left and Right Displays">⇄ Swap Displays</button>
-      <button id="btn-cockpit-eds-armed" class="cyber-btn danger-dim" title="Cyberbase EDS Arming Status">EDS ARMED</button>
+      <button id="btn-cockpit-eds-armed" class="cyber-btn danger-dim" title="EDS Arming Status">EDS ARMED</button>
     </div>
   </div>
 
-  <!-- OVERHEAD ANNUNCIATOR ALARM MATRIX (Image 1, 3, 4) -->
+  <!-- OVERHEAD ANNUNCIATOR ALARM MATRIX -->
   <div class="cb-annunciator-matrix">
     <div class="cb-ann-tile" id="cb-ann-kick">KICK INFLUX</div>
     <div class="cb-ann-tile" id="cb-ann-pit">PIT GAIN HIGH</div>
@@ -1229,8 +1229,8 @@
     <button id="btn-cb-alarm-ack" class="cb-ack-btn" title="Acknowledge and silence rig sirens">🔕 MUTE / ACK</button>
   </div>
 
-  <div class="cyberbase-cockpit-grid">
-    <!-- LEFT ARMREST STATION (Pumps & Rig Horn) (Image 1) -->
+  <div class="chair-cockpit-grid">
+    <!-- LEFT ARMREST STATION (Pumps & Rig Horn) -->
     <div class="cyber-armrest" id="cb-armrest-left">
       <div class="cb-armrest-header"><span class="screw-dot"></span> PUMPS <span class="screw-dot"></span></div>
       <div class="cb-armrest-cluster">
@@ -1284,7 +1284,7 @@
       <div class="bay-screen-viewport" id="viewport-right"></div>
     </div>
 
-    <!-- RIGHT ARMREST STATION (Hoisting & Choke Trim) (Image 1) -->
+    <!-- RIGHT ARMREST STATION (Hoisting & Choke Trim) -->
     <div class="cyber-armrest" id="cb-armrest-right">
       <div class="cb-armrest-header"><span class="screw-dot"></span> HOIST & CHOKE <span class="screw-dot"></span></div>
       <div class="cb-armrest-cluster">
@@ -1302,8 +1302,8 @@
     </div>
   </div>
 
-  <!-- CYBERBASE LOWER INSTRUMENT & BACKUP BRIDGE (Image 1 & 2) -->
-  <div class="cyberbase-lower-bridge">
+  <!-- LOWER INSTRUMENT & BACKUP BRIDGE -->
+  <div class="chair-lower-bridge">
     <div class="bridge-left-cluster">
       <div class="backup-meter">
         <div class="bm-lbl">STANDPIPE BACKUP</div>
@@ -1320,7 +1320,7 @@
       <div class="eds-hazard-bezel">
         <div class="flip-guard-container" id="guard-wrap-cyber-eds">
           <div class="flip-guard-cover" id="guard-cyber-eds" title="Click to flip up safety guard">LIFT TO ARM</div>
-          <button id="btn-cyberbase-eds" class="btn-cyberbase-eds" title="EMERGENCY DISCONNECT SEQUENCE (EDS)">EDS</button>
+          <button id="btn-chair-eds" class="btn-chair-eds" title="EMERGENCY DISCONNECT SEQUENCE (EDS)">EDS</button>
         </div>
       </div>
       <div class="eds-title-tag">EMERGENCY SHUT-IN / EDS</div>
@@ -1389,19 +1389,19 @@
         <div class="note" id="brief-warn"></div>
       </div>
 
-      <!-- CYBERBASE DRILLER FLIGHT CONSOLE -->
-      <div class="swaco-console-card">
+      <!-- DRILLER FLIGHT CONSOLE -->
+      <div class="rcp-console-card">
         <!-- Stamped Top Nameplate -->
-        <div class="swaco-title-bar">
-          <div class="swaco-title-text">
+        <div class="rcp-title-bar">
+          <div class="rcp-title-text">
             <span class="screw-dot"></span>
-            <span>CYBERBASE DRILLER FLIGHT CONSOLE &bull; ROTARY &amp; DRILLING TELEMETRY</span>
+            <span>DRILLER FLIGHT CONSOLE &bull; ROTARY &amp; DRILLING TELEMETRY</span>
           </div>
-          <div class="swaco-model-tag">PRIMARY FLIGHT SCAN</div>
+          <div class="rcp-model-tag">PRIMARY FLIGHT SCAN</div>
         </div>
 
         <!-- 3 Primary Circular Flight Dials: Hookload, Flow Paddle, Standpipe -->
-        <div class="swaco-dials-row" style="grid-template-columns: 1fr 1fr 1fr; margin-bottom: 12px">
+        <div class="rcp-dials-row" style="grid-template-columns: 1fr 1fr 1fr; margin-bottom: 12px">
           <div>
             <div style="font-size:10px;font-weight:800;color:#cbd5e1;text-align:center;margin-bottom:4px;letter-spacing:0.06em">HOOKLOAD (KLBF)</div>
             <div id="dial-d-hook"></div>
@@ -1510,24 +1510,24 @@
 <section class="screen" id="s-choke">
   <div class="cols">
     <div>
-      <!-- SWACO SUPER CHOKE HYDRAULIC DRILLING CONSOLE (Image 2) -->
-      <div class="swaco-console-card">
+      <!-- REMOTE HYDRAULIC CHOKE CONSOLE -->
+      <div class="rcp-console-card">
         <!-- Stamped Top Nameplate -->
-        <div class="swaco-title-bar">
-          <div class="swaco-title-text">
+        <div class="rcp-title-bar">
+          <div class="rcp-title-text">
             <span class="screw-dot"></span>
-            <span>SWACO SUPER CHOKE &bull; REMOTE HYDRAULIC CONSOLE</span>
+            <span>REMOTE HYDRAULIC CHOKE CONSOLE</span>
           </div>
-          <div class="swaco-model-tag">API SPEC 16C &bull; 10,000 PSI</div>
+          <div class="rcp-model-tag">10,000 PSI</div>
         </div>
 
-        <!-- Gauges Row: Standpipe (DP), Air Supply, Casing Pressure (Image 2) -->
-        <div class="swaco-dials-row">
+        <!-- Gauges Row: Standpipe (DP), Air Supply, Casing Pressure -->
+        <div class="rcp-dials-row">
           <div>
             <div style="font-size:10px;font-weight:800;color:#cbd5e1;text-align:center;margin-bottom:4px;letter-spacing:0.06em">DRILL PIPE PRESSURE</div>
             <div id="dial-dp"></div>
           </div>
-          <div class="swaco-air-gauge">
+          <div class="rcp-air-gauge">
             <div style="font-size:8px;font-weight:800;color:#94a3b8;letter-spacing:0.05em">RIG AIR</div>
             <div style="font-size:20px;font-weight:800;font-family:Consolas,monospace;color:#38f87b;margin:2px 0">120</div>
             <div style="font-size:7.5px;color:#64748b;font-weight:700">PSI SUPPLY</div>
@@ -1538,43 +1538,43 @@
           </div>
         </div>
 
-        <!-- 7-Segment Digital Counters & Choke Position Tier (Image 2) -->
-        <div class="swaco-counters-grid">
-          <div class="swaco-counter-box">
-            <div class="swaco-box-lbl">PUMP STROKE RATE</div>
-            <div class="swaco-box-val mono" id="swaco-spm-led">0</div>
+        <!-- 7-Segment Digital Counters & Choke Position Tier -->
+        <div class="rcp-counters-grid">
+          <div class="rcp-counter-box">
+            <div class="rcp-box-lbl">PUMP STROKE RATE</div>
+            <div class="rcp-box-val mono" id="rcp-spm-led">0</div>
             <div style="font-size:9px;color:#64748b;margin-top:2px;font-weight:700">STROKES / MIN</div>
           </div>
-          <div class="swaco-counter-box cyan">
-            <div class="swaco-box-lbl">CHOKE POSITION</div>
-            <div class="swaco-box-val mono" id="swaco-choke-pct-led">0.0%</div>
-            <div style="font-size:9.5px;color:#38bdf8;font-weight:700;margin-top:2px" id="swaco-choke-64ths-led">0 / 64ths</div>
+          <div class="rcp-counter-box cyan">
+            <div class="rcp-box-lbl">CHOKE POSITION</div>
+            <div class="rcp-box-val mono" id="rcp-choke-pct-led">0.0%</div>
+            <div style="font-size:9.5px;color:#38bdf8;font-weight:700;margin-top:2px" id="rcp-choke-64ths-led">0 / 64ths</div>
           </div>
-          <div class="swaco-counter-box amber">
-            <div class="swaco-box-lbl">TOTAL STROKES</div>
-            <div class="swaco-box-val mono" id="swaco-stk-led">0</div>
-            <button id="btn-swaco-reset-stk" style="margin-top:4px;font-size:9px;padding:2px 8px;background:#1e293b;color:#facc15;border:1px solid #ca8a04;border-radius:3px;cursor:pointer;font-weight:700">RESET COUNTER</button>
+          <div class="rcp-counter-box amber">
+            <div class="rcp-box-lbl">TOTAL STROKES</div>
+            <div class="rcp-box-val mono" id="rcp-stk-led">0</div>
+            <button id="btn-rcp-reset-stk" style="margin-top:4px;font-size:9px;padding:2px 8px;background:#1e293b;color:#facc15;border:1px solid #ca8a04;border-radius:3px;cursor:pointer;font-weight:700">RESET COUNTER</button>
           </div>
         </div>
 
-        <!-- Tactile Choke Actuator & Speed Selector Deck (Image 2) -->
-        <div class="swaco-actuator-deck">
-          <div class="swaco-speed-box">
+        <!-- Tactile Choke Actuator & Speed Selector Deck -->
+        <div class="rcp-actuator-deck">
+          <div class="rcp-speed-box">
             <div style="font-size:9px;font-weight:800;color:#cbd5e1;letter-spacing:0.06em;text-transform:uppercase">CHOKE SPEED CONTROL</div>
-            <div class="swaco-knob-container">
-              <button class="swaco-speed-btn" data-swacospeed="0.2" id="btn-swaco-speed-trim" title="0.2%/sec precision kill trim">TRIM</button>
-              <button class="swaco-speed-btn active" data-swacospeed="1.5" id="btn-swaco-speed-norm" title="1.5%/sec standard kill speed">NORM</button>
-              <button class="swaco-speed-btn" data-swacospeed="6.0" id="btn-swaco-speed-fast" title="6.0%/sec rapid actuator">FAST</button>
+            <div class="rcp-knob-container">
+              <button class="rcp-speed-btn" data-rcpspeed="0.2" id="btn-rcp-speed-trim" title="0.2%/sec precision kill trim">TRIM</button>
+              <button class="rcp-speed-btn active" data-rcpspeed="1.5" id="btn-rcp-speed-norm" title="1.5%/sec standard kill speed">NORM</button>
+              <button class="rcp-speed-btn" data-rcpspeed="6.0" id="btn-rcp-speed-fast" title="6.0%/sec rapid actuator">FAST</button>
             </div>
-            <div style="font-size:8px;color:#94a3b8;margin-top:3px" id="lbl-swaco-speed">RATE: 1.5% / SEC</div>
+            <div style="font-size:8px;color:#94a3b8;margin-top:3px" id="lbl-rcp-speed">RATE: 1.5% / SEC</div>
           </div>
 
-          <div class="swaco-lever-assembly">
+          <div class="rcp-lever-assembly">
             <div style="font-size:9.5px;font-weight:800;color:#cbd5e1;letter-spacing:0.06em;text-transform:uppercase">HYDRAULIC CHOKE ACTUATOR LEVER</div>
-            <div class="swaco-lever-track">
-              <button class="swaco-lever-handle-btn close" id="btn-swaco-choke-close" title="Hold mouse down or press Left Arrow to close">◄ CLOSE</button>
-              <button class="swaco-lever-handle-btn hold" id="btn-swaco-choke-hold">HOLD</button>
-              <button class="swaco-lever-handle-btn open" id="btn-swaco-choke-open" title="Hold mouse down or press Right Arrow to open">OPEN ►</button>
+            <div class="rcp-lever-track">
+              <button class="rcp-lever-handle-btn close" id="btn-rcp-choke-close" title="Hold mouse down or press Left Arrow to close">◄ CLOSE</button>
+              <button class="rcp-lever-handle-btn hold" id="btn-rcp-choke-hold">HOLD</button>
+              <button class="rcp-lever-handle-btn open" id="btn-rcp-choke-open" title="Hold mouse down or press Right Arrow to open">OPEN ►</button>
             </div>
           </div>
         </div>
@@ -1589,8 +1589,8 @@
           <button data-choke="100" class="cb-tactile-btn primary">Full Open (100%)</button>
         </div>
 
-        <!-- Hazard Chevron Warning Bumper (Image 2) -->
-        <div class="swaco-hazard-bumper"></div>
+        <!-- Hazard Chevron Warning Bumper -->
+        <div class="rcp-hazard-bumper"></div>
         <div style="font-size:8.5px;font-weight:800;letter-spacing:0.08em;color:#94a3b8;text-align:center;text-transform:uppercase">
           CAUTION: HIGH PRESSURE WELL EFFLUENT &bull; DIRECT ALL RETURNS TO MUD GAS SEPARATOR OR OVERBOARD
         </div>
@@ -1686,20 +1686,20 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
           <div>
             <h2 id="bop-title" style="margin:0;font-size:16px">BOP Control Console</h2>
-            <div style="font-size:11px;color:#94a3b8;margin-top:2px" id="bop-subtitle">Koomey Type 80 Remote Hydraulic Closing Unit</div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px" id="bop-subtitle">Remote Hydraulic Closing Unit</div>
           </div>
           <div style="display:flex;gap:6px">
-            <button id="btn-bop-surface" class="toggle-btn active" style="font-size:11px;padding:4px 10px;border-radius:4px;border:1px solid #dc2626;background:#991b1b;color:#fff;cursor:pointer;font-weight:700">Surface Koomey Panel</button>
+            <button id="btn-bop-surface" class="toggle-btn active" style="font-size:11px;padding:4px 10px;border-radius:4px;border:1px solid #dc2626;background:#991b1b;color:#fff;cursor:pointer;font-weight:700">Surface Remote Panel</button>
             <button id="btn-bop-subsea" class="toggle-btn" style="font-size:11px;padding:4px 10px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#cbd5e1;cursor:pointer;font-weight:700">Subsea MUX Terminal</button>
           </div>
         </div>
 
-        <!-- TWO-HANDED API 53 / 16D MASTER INTERLOCK CONTROL STATION -->
+        <!-- TWO-HANDED MASTER INTERLOCK CONTROL STATION -->
         <div class="master-interlock-deck" id="bop-master-interlock-deck">
           <div class="master-interlock-left">
             <div class="interlock-lamp" id="lamp-master-interlock"></div>
             <div>
-              <div class="interlock-heading" id="txt-master-heading">API 53 TWO-HANDED INTERLOCK: READY</div>
+              <div class="interlock-heading" id="txt-master-heading">TWO-HANDED INTERLOCK: READY</div>
               <div class="interlock-sub" id="txt-master-sub">Hold [MASTER VALVE] button below or hold SPACEBAR while toggling any preventer</div>
             </div>
           </div>
@@ -1720,17 +1720,17 @@
       </div>
     </div>
     <div>
-      <!-- KOOMEY TYPE 80 ACCUMULATOR HYDRAULIC POWER UNIT NEMA ENCLOSURE -->
-      <div class="card koomey-hpu-card" style="background:#131822;border:2px solid #3d4a5c;border-radius:8px;padding:14px;box-shadow:0 6px 18px rgba(0,0,0,0.5)">
+      <!-- ACCUMULATOR HYDRAULIC POWER UNIT NEMA ENCLOSURE -->
+      <div class="card accum-hpu-card" style="background:#131822;border:2px solid #3d4a5c;border-radius:8px;padding:14px;box-shadow:0 6px 18px rgba(0,0,0,0.5)">
         <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #283340;padding-bottom:8px;margin-bottom:12px">
           <div style="display:flex;align-items:center;gap:8px">
             <span class="screw-dot"></span>
             <div>
-              <div style="font-size:12px;font-weight:800;letter-spacing:0.08em;color:#f8fafc;text-transform:uppercase">KOOMEY TYPE 80 ACCUMULATOR POWER UNIT</div>
-              <div style="font-size:10px;color:#94a3b8">API SPEC 16D CLOSING SYSTEM &bull; 3,000 PSI WORKING PRESSURE</div>
+              <div style="font-size:12px;font-weight:800;letter-spacing:0.08em;color:#f8fafc;text-transform:uppercase">ACCUMULATOR POWER UNIT</div>
+              <div style="font-size:10px;color:#94a3b8">CLOSING SYSTEM &bull; 3,000 PSI WORKING PRESSURE</div>
             </div>
           </div>
-          <span class="badge info">API 16D</span>
+          
         </div>
 
         <!-- 4 Dial Gauges Grid: Accumulator, Manifold, Annular Regulator, Rig Air -->
@@ -1817,7 +1817,7 @@
              aria-label="Standpipe manifold"></svg>
       </div>
       <div class="card">
-        <h2>Choke and kill manifold (API Spec 16C)</h2>
+        <h2>Choke and kill manifold</h2>
         <svg id="ckmanifold" viewBox="0 0 760 380" role="img"
              aria-label="Choke and kill manifold"></svg>
         <div class="note">
@@ -1842,12 +1842,12 @@
 <!-- ========================= PITS & TRIP TANK ========================= -->
 <section class="screen" id="s-pits">
   <!-- Top PVT Dashboard Heavy Industrial Banner -->
-  <div class="card swaco-chassis" style="margin-bottom:14px;padding:12px 18px;background:var(--metal-brushed);border:3px solid #3d4a5c;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,0.5)">
+  <div class="card rcp-chassis" style="margin-bottom:14px;padding:12px 18px;background:var(--metal-brushed);border:3px solid #3d4a5c;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,0.5)">
     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #283340;padding-bottom:8px;margin-bottom:10px">
       <div style="display:flex;align-items:center;gap:8px">
         <span class="screw-dot"></span>
         <span style="font-size:12px;font-weight:800;letter-spacing:0.08em;color:#f8fafc;text-transform:uppercase">PVT ACTIVE DRILLING MUD &amp; TRIP TANK MONITORING CONSOLE</span>
-        <span class="badge info">API SPEC 13C</span>
+        
       </div>
       <div style="display:flex;align-items:center;gap:8px">
         <button id="pvt-btn-test-horn" class="cb-tactile-btn horn" style="padding:4px 10px;font-size:10.5px">🕪 TEST KLAXON</button>
@@ -1891,7 +1891,7 @@
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
           <h2>Mud Pits &amp; Calibrated Trip Tank Console</h2>
-          <span style="font-size:11px;color:#94a3b8;font-family:Consolas,monospace">API SPEC 13C / IADC PVT WORKSTATION</span>
+          <span style="font-size:11px;color:#94a3b8;font-family:Consolas,monospace">PVT WORKSTATION</span>
         </div>
         <svg id="pit-schematic" viewBox="0 0 920 520" role="img" aria-label="Mud pits and trip tank schematic"></svg>
         <div class="note">
@@ -2071,7 +2071,7 @@
     <div class="clipboard-clamp">
       <span class="clamp-rivet"></span>
       <span class="clamp-rivet"></span>
-      <span class="clamp-body">OFFICIAL IADC / IWCF CERTIFIED WELL CONTROL WORKSHEET</span>
+      <span class="clamp-body">WELL CONTROL WORKSHEET (TRAINING)</span>
       <span class="clamp-rivet"></span>
       <span class="clamp-rivet"></span>
     </div>
@@ -2079,10 +2079,10 @@
     <div class="sheet-stamp-header">
       <div>
         <span style="font-size:14px;font-weight:800;letter-spacing:0.06em;color:#f8fafc">DRILLER'S METHOD &amp; WAIT-AND-WEIGHT KILL PLANNING</span>
-        <div style="font-size:11px;color:#94a3b8;margin-top:2px">Surface &amp; Subsea Blowout Prevention Verification Protocol • API RP 53 / SPEC 16D</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:2px">Surface &amp; Subsea Blowout Prevention Verification Protocol</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px">
-        <span class="sheet-stamp-badge">✓ API RP 53 CERTIFIED</span>
+        <span class="sheet-stamp-badge">TRAINING USE ONLY</span>
         <span class="badge info">FORM WC-402</span>
       </div>
     </div>
@@ -2139,17 +2139,17 @@
 
 <!-- ============================ DEBRIEF ============================ -->
 <section class="screen" id="s-debrief">
-  <div class="card swaco-chassis" style="margin-bottom:14px;padding:14px 18px;background:var(--metal-brushed);border:3px solid #3d4a5c;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.5)">
+  <div class="card rcp-chassis" style="margin-bottom:14px;padding:14px 18px;background:var(--metal-brushed);border:3px solid #3d4a5c;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.5)">
     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #283340;padding-bottom:10px;margin-bottom:14px">
       <div style="display:flex;align-items:center;gap:10px">
         <span class="screw-dot"></span>
         <div>
-          <div style="font-size:14px;font-weight:800;letter-spacing:0.08em;color:#f8fafc;text-transform:uppercase">IADC WELLSHARP &bull; IWCF LEVEL 4 COMPETENCY AUDIT DOSSIER</div>
-          <div style="font-size:11px;color:#94a3b8">Official Certification Assessment Record &bull; Pressure Departure &bull; Shoe Integrity Verification</div>
+          <div style="font-size:14px;font-weight:800;letter-spacing:0.08em;color:#f8fafc;text-transform:uppercase">SIMULATOR DEBRIEF DOSSIER</div>
+          <div style="font-size:11px;color:#94a3b8">Rule-based assessment &bull; Pressure Departure &bull; Shoe Integrity Verification</div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px">
-        <span class="sheet-stamp-badge">★ OFFICIAL CERTIFICATION</span>
+        <span class="sheet-stamp-badge">NOT A CERTIFICATION</span>
         <span class="badge info">FORM WC-901</span>
         <span class="screw-dot"></span>
       </div>
@@ -2213,13 +2213,13 @@
         </div>
       </div>
 
-      <!-- Official Certified Kill Plot & Audit Record Card -->
+      <!-- Kill Plot & Training Record Card -->
       <div class="card" id="card-kill-plot-record" style="grid-column: 1 / -1; margin-top: 14px; background: #0c1017; border: 1px solid #1e293b; border-radius: 6px; padding: 14px">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;border-bottom:1px solid #1e293b;padding-bottom:10px">
           <div>
-            <h2 style="margin:0;font-size:15px;color:#f8fafc">📈 Certified Well Control Kill Plot & Audit Record</h2>
+            <h2 style="margin:0;font-size:15px;color:#f8fafc">📈 Well Control Kill Plot & Training Record</h2>
             <div style="font-size:12px;color:#94a3b8;margin-top:2px">
-              Official diagnostic plot stamped with Student, Assessor, Complication, Well Name & Date (IADC / IWCF compliant).
+              Diagnostic plot stamped with Student, Assessor, Complication, Well Name & Date.
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -2266,11 +2266,11 @@
 
         <!-- High-Res Plot Image Preview -->
         <div style="background:#06080c;border:1px solid #1e293b;border-radius:6px;overflow:hidden;text-align:center;padding:12px">
-          <img id="kill-plot-img" src="" alt="Certified Kill Plot" style="max-width:100%;height:auto;border-radius:4px;display:none;box-shadow:0 4px 20px rgba(0,0,0,0.8)">
+          <img id="kill-plot-img" src="" alt="Kill Plot" style="max-width:100%;height:auto;border-radius:4px;display:none;box-shadow:0 4px 20px rgba(0,0,0,0.8)">
           <div id="kill-plot-placeholder" style="padding:32px 16px;color:#64748b;font-size:13px">
             <div>Plots the complete multi-panel diagnostic trace with drill pipe, casing, planned schedule, MAASP, shoe fracture margin, influx volume & controls.</div>
             <button id="btn-show-plot" style="margin-top:10px;font-size:12px;padding:6px 16px;background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;border-radius:4px;cursor:pointer">
-              📈 View Certified Kill Plot
+              📈 View Kill Plot
             </button>
           </div>
         </div>
@@ -2286,10 +2286,10 @@
       <span class="binder-ring"></span>
       <span class="binder-ring"></span>
       <div style="flex:1">
-        <div style="font-size:14px;font-weight:800;letter-spacing:0.08em;color:#f8fafc;text-transform:uppercase">IADC / IWCF DRILLER'S POCKET WELL CONTROL HANDBOOK</div>
+        <div style="font-size:14px;font-weight:800;letter-spacing:0.08em;color:#f8fafc;text-transform:uppercase">DRILLER'S POCKET WELL CONTROL HANDBOOK</div>
         <div style="font-size:11px;color:#94a3b8">Standard Operating Procedures, Rig Floor Diagnostic Rules, and Engineering Formulas</div>
       </div>
-      <span class="badge good">API RP 59</span>
+      
       <span class="binder-ring"></span>
       <span class="binder-ring"></span>
     </div>
@@ -2321,7 +2321,7 @@
         <div class="card" style="margin-top:14px;background:#0b0f16;border:1px solid #1e2633">
           <h2>Quick Keyboard Shortcuts</h2>
           <div style="font-size:12px;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center">
-            <kbd style="background:#1e293b;color:#38bdf8;padding:2px 6px;border-radius:4px;border:1px solid #334155">Space</kbd><span>Hold 2-Handed Master Valve Interlock (API 53)</span>
+            <kbd style="background:#1e293b;color:#38bdf8;padding:2px 6px;border-radius:4px;border:1px solid #334155">Space</kbd><span>Hold 2-Handed Master Valve Interlock</span>
             <kbd style="background:#1e293b;color:#38bdf8;padding:2px 6px;border-radius:4px;border:1px solid #334155">[ / ]</kbd><span>Choke -1% / +1%</span>
             <kbd style="background:#1e293b;color:#38bdf8;padding:2px 6px;border-radius:4px;border:1px solid #334155">&larr; / &rarr;</kbd><span>Fine choke step (&plusmn;0.2%)</span>
             <kbd style="background:#1e293b;color:#38bdf8;padding:2px 6px;border-radius:4px;border:1px solid #334155">1 - 9</kbd><span>Switch screens (Driller, Choke, BOP, Manifolds, etc.)</span>
@@ -2331,7 +2331,7 @@
 
       <div>
         <div class="card" style="background:#0b0f16;border:1px solid #1e2633">
-          <h2>Official IADC / IWCF Formula Cheat Sheet</h2>
+          <h2>Well Control Formula Cheat Sheet</h2>
           <div style="font-size:12px;color:var(--ink)">
             <div class="formula-card">
               <div style="font-weight:700;color:#cbd5e1">1. Hydrostatic Pressure ($P_{hyd}$)</div>
@@ -2683,13 +2683,13 @@ function paint(g) {
     }
   }
 
-  /* --- Cyberbase bridge backup instruments (Image 1) --- */
+  /* --- Driller's chair bridge backup instruments --- */
   if ($("cb-backup-spp")) $("cb-backup-spp").textContent = Math.round(g.drill_pipe_psi || 0).toLocaleString() + " PSI";
   if ($("cb-backup-csg")) $("cb-backup-csg").textContent = Math.round(g.casing_psi || 0).toLocaleString() + " PSI";
   if ($("cb-backup-choke")) $("cb-backup-choke").textContent = (g.choke_percent || 0).toFixed(1) + "%";
   if ($("cb-backup-spm")) $("cb-backup-spm").textContent = Math.round(g.pump_spm || 0) + " SPM";
 
-  /* --- Cyberbase Overhead Annunciator Matrix (Image 1, 3, 4) --- */
+  /* --- Driller's chair Overhead Annunciator Matrix --- */
   if ($("cb-ann-kick")) {
     const isKick = (g.pit_gain_bbl && g.pit_gain_bbl > 1.0) || (g.influx_bbl && g.influx_bbl > 0.2);
     $("cb-ann-kick").className = "cb-ann-tile" + (isKick ? " active-red" : "");
@@ -2711,16 +2711,16 @@ function paint(g) {
     $("cb-ann-bop").className = "cb-ann-tile" + (isEngaged ? " active-cyan" : "");
   }
 
-  /* --- SWACO Super Choke Console Readouts (Image 2) --- */
-  if ($("swaco-spm-led")) $("swaco-spm-led").textContent = Math.round(g.pump_spm || 0);
-  if ($("swaco-stk-led")) {
-    const effStk = Math.max(0, (g.strokes || 0) - swacoStrokeOffset);
-    $("swaco-stk-led").textContent = effStk.toLocaleString();
+  /* --- Remote Choke Console Readouts --- */
+  if ($("rcp-spm-led")) $("rcp-spm-led").textContent = Math.round(g.pump_spm || 0);
+  if ($("rcp-stk-led")) {
+    const effStk = Math.max(0, (g.strokes || 0) - rcpStrokeOffset);
+    $("rcp-stk-led").textContent = effStk.toLocaleString();
   }
-  if ($("swaco-choke-pct-led")) $("swaco-choke-pct-led").textContent = (g.choke_percent || 0).toFixed(1) + "%";
-  if ($("swaco-choke-64ths-led")) {
+  if ($("rcp-choke-pct-led")) $("rcp-choke-pct-led").textContent = (g.choke_percent || 0).toFixed(1) + "%";
+  if ($("rcp-choke-64ths-led")) {
     const s64 = ((g.choke_percent || 0) / 100 * 64).toFixed(1);
-    $("swaco-choke-64ths-led").textContent = s64 + " / 64ths";
+    $("rcp-choke-64ths-led").textContent = s64 + " / 64ths";
   }
 
   /* --- choke: the dials --- */
@@ -2815,7 +2815,7 @@ function paint(g) {
     ? "Enough to operate the stack."
     : "Below the minimum — nothing on the stack will shift until it recharges.";
 
-  // Koomey Power Unit Dials
+  // Accumulator Power Unit Dials
   if ($("dial-acc-psi")) {
     $("dial-acc-psi").innerHTML = dial({
       value: g.accumulator_psi, max: 3000, label: "Accumulator", unit: "psi",
@@ -2848,7 +2848,7 @@ function paint(g) {
     $("acc-vol-text").textContent = `${usableGal} / 120 GAL USABLE`;
   }
   if (g.accumulator_fraction < 0.95 && Math.random() < 0.25) {
-    if (typeof playKoomeyPumpChuff === "function") playKoomeyPumpChuff();
+    if (typeof playAccumPumpChuff === "function") playAccumPumpChuff();
   }
 
   /* --- chrome --- */
@@ -3929,7 +3929,7 @@ function drawPid() {
 /* ------------------------------ manifolds ------------------------------ */
 /* Laid out as the manifold screens are: heavy red pipework on a grey panel,
    gate valves as red bodies ringed in green when they are passing, digital
-   pressure tags in black, pumps as blue blocks. See simulator_screens/. */
+   pressure tags in black, pumps as blue blocks. */
 
 function pipe(x1, y1, x2, y2) {
   return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${PIPE_DARK}"
@@ -3960,7 +3960,7 @@ function drawStandpipeManifold() {
   const svg = $("standpipe"); if (!svg) return;
   const bits = [
     getSvgMetalDefs(),
-    // Heavy industrial steel enclosure (Image 3)
+    // Heavy industrial steel enclosure
     `<rect width="540" height="480" rx="8" fill="url(#svg-metal-plate)" stroke="#475569" stroke-width="3"/>`,
     `<rect width="540" height="480" rx="8" fill="url(#svg-brushed-grain)"/>`,
     `<rect x="3" y="3" width="534" height="474" rx="7" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>`,
@@ -4059,7 +4059,7 @@ function drawStandpipeManifold() {
   bits.push(gateValve(RIGHT, 285, "mp2_discharge", "MP2 discharge valve",
     valveState("mp2_discharge"), true));
 
-  // Authentic Triplex Mud Pumps for MP1 and MP2
+  // Triplex Mud Pumps for MP1 and MP2
   const g = currentGauges || {};
   bits.push(renderMudPumpGraphic(165 - 48, 345, 96, 56, "MP1 (MAIN)", true, g.pump_spm || 0));
   bits.push(renderMudPumpGraphic(RIGHT - 48, 345, 96, 56, "MP2 (AUX)", false, 0));
@@ -4073,7 +4073,7 @@ function drawChokeKillManifold() {
   const svg = $("ckmanifold"); if (!svg) return;
   const bits = [
     getSvgMetalDefs(),
-    // Heavy industrial steel enclosure (Image 3)
+    // Heavy industrial steel enclosure
     `<rect width="760" height="380" rx="8" fill="url(#svg-metal-plate)" stroke="#475569" stroke-width="3"/>`,
     `<rect width="760" height="380" rx="8" fill="url(#svg-brushed-grain)"/>`,
     `<rect x="3" y="3" width="754" height="374" rx="7" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>`,
@@ -4090,7 +4090,7 @@ function drawChokeKillManifold() {
     `<rect x="180" y="10" width="400" height="26" rx="3" fill="url(#svg-brushed-grain)"/>`,
     `<circle cx="186" cy="23" r="2.5" fill="#1e293b"/>`,
     `<circle cx="574" cy="23" r="2.5" fill="#1e293b"/>`,
-    `<text x="380" y="27" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="900" letter-spacing="0.1em" font-family="system-ui, sans-serif" style="text-shadow: 0 1px 0 rgba(255,255,255,0.85)">CHOKE AND KILL MANIFOLD &bull; API SPEC 16C</text>`
+    `<text x="380" y="27" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="900" letter-spacing="0.1em" font-family="system-ui, sans-serif" style="text-shadow: 0 1px 0 rgba(255,255,255,0.85)">CHOKE AND KILL MANIFOLD</text>`
   ];
 
   const tag = (x, y, text, anchor = "middle", sz = 10, fill = "#cbd5e1") =>
@@ -4197,11 +4197,9 @@ function drawChokeKillManifold() {
 }
 
 /* ------------------------- BOP control panels -------------------------- */
-/* Authentic rig BOP control systems:
-   1. Surface: Classic Koomey Type 80 remote air/hydraulic control console
-      matching simulator_screens/surface_bop_remote_panel.webp.
-   2. Subsea: Deepwater electro-hydraulic MUX control & monitoring terminal
-      matching simulator_screens/ss_bop_remote_panel.jpg. */
+/* Rig BOP control systems:
+   1. Surface: Classic remote air/hydraulic control console.
+   2. Subsea: Deepwater electro-hydraulic MUX control & monitoring terminal. */
 
 let isSubsea = false;
 let bopViewMode = null; // null = auto (follows scenario), or explicit "surface" | "subsea"
@@ -4221,8 +4219,8 @@ function updateBopToggleBtns() {
   }
   if ($("bop-subtitle")) {
     $("bop-subtitle").textContent = current === "subsea"
-      ? "Deepwater Electro-Hydraulic MUX Monitoring System (API 16D / 53)"
-      : "Koomey Type 80 Remote Air/Hydraulic Closing Unit (API 16D)";
+      ? "Deepwater Electro-Hydraulic MUX Monitoring System"
+      : "Remote Air/Hydraulic Closing Unit";
   }
 }
 
@@ -4327,7 +4325,7 @@ function gaugeArc(cx, cy, r, startAngle, endAngle) {
   return `M ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2}`;
 }
 
-function renderKoomeyModule(x, y, w, h, name, label, open, isShear = false) {
+function renderAccumModule(x, y, w, h, name, label, open, isShear = false) {
   const bits = [];
   const isCompact = h < 58;
   const cx = x + w / 2;
@@ -4417,13 +4415,13 @@ function drawSurfaceBop() {
   });
   const isEngaged = isBopInterlockEngaged();
   const bits = [
-    // Outer heavy industrial brushed-steel NEMA enclosure with CNC beveled frame (Image 4)
+    // Outer heavy industrial brushed-steel NEMA enclosure with CNC beveled frame
     `<rect width="880" height="560" rx="8" fill="url(#svg-metal-plate)" stroke="#475569" stroke-width="3"/>`,
     `<rect width="880" height="560" rx="8" fill="url(#svg-brushed-grain)"/>`,
     `<rect x="3" y="3" width="874" height="554" rx="7" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>`,
     `<rect x="6" y="6" width="868" height="548" rx="6" fill="#88939e" fill-opacity="0.12" stroke="#2d3748" stroke-width="2"/>`,
 
-    // Corner Hex Socket-Cap Screws (Images 3 & 4)
+    // Corner Hex Socket-Cap Screws
     `<circle cx="20" cy="20" r="8" fill="url(#svg-chrome-bar)" stroke="#1e293b" stroke-width="1.5"/>`,
     `<polygon points="20,16 23.5,18 23.5,22 20,24 16.5,22 16.5,18" fill="#0f172a"/>`,
     `<circle cx="860" cy="20" r="8" fill="url(#svg-chrome-bar)" stroke="#1e293b" stroke-width="1.5"/>`,
@@ -4433,7 +4431,7 @@ function drawSurfaceBop() {
     `<circle cx="860" cy="540" r="8" fill="url(#svg-chrome-bar)" stroke="#1e293b" stroke-width="1.5"/>`,
     `<polygon points="860,536 863.5,538 863.5,542 860,544 856.5,542 856.5,538" fill="#0f172a"/>`,
 
-    // Tubular Chrome Side Grab Rails (Image 3 & 4)
+    // Tubular Chrome Side Grab Rails
     `<rect x="12" y="110" width="12" height="340" rx="6" fill="url(#svg-chrome-bar)" stroke="#1e293b" stroke-width="1.5"/>`,
     `<rect x="9" y="110" width="18" height="16" rx="2" fill="#475569" stroke="#0f172a"/>`,
     `<rect x="9" y="434" width="18" height="16" rx="2" fill="#475569" stroke="#0f172a"/>`,
@@ -4447,9 +4445,9 @@ function drawSurfaceBop() {
     `<rect x="161" y="15" width="558" height="26" rx="2" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1"/>`,
     `<circle cx="168" cy="28" r="2.5" fill="#1e293b"/>`,
     `<circle cx="712" cy="28" r="2.5" fill="#1e293b"/>`,
-    `<text x="440" y="33" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="900" letter-spacing="0.14em" font-family="system-ui, sans-serif" style="text-shadow: 0 1px 0 rgba(255,255,255,0.85);">KOOMEY TYPE 80 &bull; BLOWOUT PREVENTER REMOTE CONTROL CONSOLE</text>`,
+    `<text x="440" y="33" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="900" letter-spacing="0.14em" font-family="system-ui, sans-serif" style="text-shadow: 0 1px 0 rgba(255,255,255,0.85);">BLOWOUT PREVENTER REMOTE CONTROL CONSOLE</text>`,
 
-    // Center Dome Panel Light (Image 4)
+    // Center Dome Panel Light
     `<circle cx="440" cy="85" r="18" fill="url(#svg-chrome-bar)" stroke="#0f172a" stroke-width="2"/>`,
     `<circle cx="440" cy="85" r="13" fill="${accumulatorOk ? '#15803d' : '#991b1b'}" stroke="${accumulatorOk ? '#4ade80' : '#ef4444'}" stroke-width="1.5"/>`,
     `<circle cx="440" cy="85" r="6" fill="${accumulatorOk ? '#86efac' : '#fca5a5'}" opacity="0.85"/>`,
@@ -4462,7 +4460,7 @@ function drawSurfaceBop() {
   bits.push(bopGauge(570, 85, 34, Math.min(1000, accumulatorPsi), 3000, "ANNULAR REG"));
   bits.push(bopGauge(750, 85, 34, 120, 200, "AIR SUPPLY"));
 
-  // Top Annunciator Tiles Matrix (Image 4)
+  // Top Annunciator Tiles Matrix
   const annTiles = [
     { lbl: "SYSTEM OK", on: accumulatorOk, col: "#22c55e" },
     { lbl: "LOW ACCUM", on: !accumulatorOk, col: "#ef4444" },
@@ -4507,7 +4505,7 @@ function drawSurfaceBop() {
   bits.push(`<circle cx="60" cy="461" r="6" fill="#eab308" stroke="#0f172a"/>`);
   bits.push(`<text x="72" y="464" fill="#facc15" font-size="8" font-weight="700">STANDBY</text>`);
 
-  // --- CENTER PANEL: Embossed Vertical Stack Conduit & Control Levers (Image 4) ---
+  // --- CENTER PANEL: Embossed Vertical Stack Conduit & Control Levers ---
   bits.push(`<rect x="230" y="150" width="420" height="360" rx="6" fill="url(#svg-metal-plate)" stroke="#475569" stroke-width="2"/>`);
   bits.push(`<rect x="230" y="150" width="420" height="360" rx="6" fill="url(#svg-brushed-grain)"/>`);
   bits.push(`<rect x="232" y="152" width="416" height="356" rx="5" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1"/>`);
@@ -4521,20 +4519,20 @@ function drawSurfaceBop() {
   bits.push(`<rect x="430" y="186" width="20" height="260" fill="#475569" stroke="#1e293b" stroke-width="1.5"/>`);
 
   // 1. Annular Preventer
-  bits.push(renderKoomeyModule(345, 188, 190, 58, "annular", "Annular Preventer", valveState("annular")));
+  bits.push(renderAccumModule(345, 188, 190, 58, "annular", "Annular Preventer", valveState("annular")));
   // 2. Upper Pipe Rams
-  bits.push(renderKoomeyModule(345, 252, 190, 58, "upper_rams", "Upper Pipe Rams", valveState("upper_rams")));
+  bits.push(renderAccumModule(345, 252, 190, 58, "upper_rams", "Upper Pipe Rams", valveState("upper_rams")));
   // 3. Blind / Shear Rams (with red flip-up missile safety guard)
-  bits.push(renderKoomeyModule(345, 316, 190, 58, "blind_rams", "Blind / Shear Rams", valveState("blind_rams"), true));
+  bits.push(renderAccumModule(345, 316, 190, 58, "blind_rams", "Blind / Shear Rams", valveState("blind_rams"), true));
   // 4. Lower Pipe Rams
-  bits.push(renderKoomeyModule(345, 380, 190, 58, "lower_rams", "Lower Pipe Rams", valveState("lower_rams")));
+  bits.push(renderAccumModule(345, 380, 190, 58, "lower_rams", "Lower Pipe Rams", valveState("lower_rams")));
 
   // Mud Cross Wing Outlets at bottom
   bits.push(`<line x1="345" y1="465" x2="250" y2="465" stroke="#b8322c" stroke-width="8"/>`);
-  bits.push(renderKoomeyModule(240, 442, 95, 48, "choke_line_valve", "CHOKE HCR", valveState("choke_line_valve")));
+  bits.push(renderAccumModule(240, 442, 95, 48, "choke_line_valve", "CHOKE HCR", valveState("choke_line_valve")));
 
   bits.push(`<line x1="535" y1="465" x2="630" y2="465" stroke="#b8322c" stroke-width="8"/>`);
-  bits.push(renderKoomeyModule(545, 442, 95, 48, "kill_line_valve", "KILL HCR", valveState("kill_line_valve")));
+  bits.push(renderAccumModule(545, 442, 95, 48, "kill_line_valve", "KILL HCR", valveState("kill_line_valve")));
 
   // Wellhead Base at bottom center
   bits.push(`<rect x="410" y="450" width="60" height="22" rx="2" fill="#374151" stroke="#0f172a" stroke-width="1.5"/>`);
@@ -4569,9 +4567,9 @@ function drawSurfaceBop() {
   bits.push(`<text x="760" y="474" text-anchor="middle" fill="#94a3b8" font-size="8">CAPACITY: 120 GAL USABLE</text>`);
   bits.push(`<text x="760" y="488" text-anchor="middle" fill="${accumulatorOk ? '#4ade80' : '#f87171'}" font-size="8" font-weight="800">${accumulatorOk ? 'SYSTEM CHARGED' : 'LOW ACCUMULATOR ALARM'}</text>`);
 
-  // Stamped Serial Placard at bottom (Images 3 & 4)
+  // Stamped Serial Placard at bottom
   bits.push(`<rect x="230" y="520" width="420" height="24" rx="2" fill="#242f3d" stroke="#475569"/>`);
-  bits.push(`<text x="440" y="535" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-weight="700" letter-spacing="0.08em">BOP CONTROL PANEL &bull; RATING: 5,000 PSI &bull; API SPEC 16D &bull; SERIAL NO: 16-8-725</text>`);
+  bits.push(`<text x="440" y="535" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-weight="700" letter-spacing="0.08em">BOP CONTROL PANEL &bull; RATING: 5,000 PSI</text>`);
 
   svg.innerHTML = bits.join("");
 
@@ -4605,13 +4603,13 @@ function drawSubseaBop() {
   });
   const isEngaged = isBopInterlockEngaged();
   const bits = [
-    // Heavy industrial brushed steel subsea NEMA enclosure (Image 3)
+    // Heavy industrial brushed steel subsea NEMA enclosure
     `<rect width="880" height="560" rx="8" fill="url(#svg-metal-plate)" stroke="#475569" stroke-width="3"/>`,
     `<rect width="880" height="560" rx="8" fill="url(#svg-brushed-grain)"/>`,
     `<rect x="3" y="3" width="874" height="554" rx="7" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>`,
     `<rect x="6" y="6" width="868" height="548" rx="6" fill="#88939e" fill-opacity="0.12" stroke="#2d3748" stroke-width="2"/>`,
 
-    // Corner Hex Socket-Cap Screws (Image 3)
+    // Corner Hex Socket-Cap Screws
     `<circle cx="20" cy="20" r="8" fill="url(#svg-chrome-bar)" stroke="#1e293b" stroke-width="1.5"/>`,
     `<polygon points="20,16 23.5,18 23.5,22 20,24 16.5,22 16.5,18" fill="#0f172a"/>`,
     `<circle cx="860" cy="20" r="8" fill="url(#svg-chrome-bar)" stroke="#1e293b" stroke-width="1.5"/>`,
@@ -4621,7 +4619,7 @@ function drawSubseaBop() {
     `<circle cx="860" cy="540" r="8" fill="url(#svg-chrome-bar)" stroke="#1e293b" stroke-width="1.5"/>`,
     `<polygon points="860,536 863.5,538 863.5,542 860,544 856.5,542 856.5,538" fill="#0f172a"/>`,
 
-    // Tubular Chrome Side Grab Rails (Image 3)
+    // Tubular Chrome Side Grab Rails
     `<rect x="12" y="110" width="12" height="340" rx="6" fill="url(#svg-chrome-bar)" stroke="#1e293b" stroke-width="1.5"/>`,
     `<rect x="9" y="110" width="18" height="16" rx="2" fill="#475569" stroke="#0f172a"/>`,
     `<rect x="9" y="434" width="18" height="16" rx="2" fill="#475569" stroke="#0f172a"/>`,
@@ -4629,15 +4627,15 @@ function drawSubseaBop() {
     `<rect x="853" y="110" width="18" height="16" rx="2" fill="#475569" stroke="#0f172a"/>`,
     `<rect x="853" y="434" width="18" height="16" rx="2" fill="#475569" stroke="#0f172a"/>`,
 
-    // Stamped Stainless Placard at Top with Riveted Corners (Image 3)
+    // Stamped Stainless Placard at Top with Riveted Corners
     `<rect x="160" y="14" width="560" height="28" rx="3" fill="url(#svg-metal-plate)" stroke="#334155" stroke-width="2"/>`,
     `<rect x="160" y="14" width="560" height="28" rx="3" fill="url(#svg-brushed-grain)"/>`,
     `<rect x="161" y="15" width="558" height="26" rx="2" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1"/>`,
     `<circle cx="168" cy="28" r="2.5" fill="#1e293b"/>`,
     `<circle cx="712" cy="28" r="2.5" fill="#1e293b"/>`,
-    `<text x="440" y="33" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="900" letter-spacing="0.14em" font-family="system-ui, sans-serif" style="text-shadow: 0 1px 0 rgba(255,255,255,0.85);">SUBSEA ELECTRO-HYDRAULIC MUX BOP CONTROL &bull; API 16D / 53</text>`,
+    `<text x="440" y="33" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="900" letter-spacing="0.14em" font-family="system-ui, sans-serif" style="text-shadow: 0 1px 0 rgba(255,255,255,0.85);">SUBSEA ELECTRO-HYDRAULIC MUX BOP CONTROL</text>`,
 
-    // Center Dome Panel Light (Image 3)
+    // Center Dome Panel Light
     `<circle cx="440" cy="85" r="18" fill="url(#svg-chrome-bar)" stroke="#0f172a" stroke-width="2"/>`,
     `<circle cx="440" cy="85" r="13" fill="${accumulatorOk ? '#15803d' : '#991b1b'}" stroke="${accumulatorOk ? '#4ade80' : '#ef4444'}" stroke-width="1.5"/>`,
     `<circle cx="440" cy="85" r="6" fill="${accumulatorOk ? '#86efac' : '#fca5a5'}" opacity="0.85"/>`,
@@ -4650,7 +4648,7 @@ function drawSubseaBop() {
   bits.push(bopGauge(570, 85, 34, Math.min(1000, accumulatorPsi), 3000, "ANNULAR PSI"));
   bits.push(bopGauge(750, 85, 34, 1500, 3000, "LMRP SEPARATION"));
 
-  // Top Annunciator Tiles Matrix (Image 3)
+  // Top Annunciator Tiles Matrix
   const isBlue = activePod === "blue";
   const annTiles = [
     { lbl: "SYSTEM OK", on: accumulatorOk, col: "#22c55e" },
@@ -4665,7 +4663,7 @@ function drawSubseaBop() {
     bits.push(`<text x="${ax + 26}" y="${ay + 12}" text-anchor="middle" fill="${tile.on ? '#000' : '#64748b'}" font-size="6.5" font-weight="900">${tile.lbl}</text>`);
   });
 
-  // --- LEFT PANEL: Active Control Pod & Hydraulic Readbacks (Image 3) ---
+  // --- LEFT PANEL: Active Control Pod & Hydraulic Readbacks ---
   bits.push(`<rect x="30" y="150" width="180" height="360" rx="4" fill="url(#svg-metal-plate)" stroke="#475569" stroke-width="2"/>`);
   bits.push(`<rect x="30" y="150" width="180" height="360" rx="4" fill="url(#svg-brushed-grain)"/>`);
   bits.push(`<rect x="32" y="152" width="176" height="356" rx="3" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1"/>`);
@@ -4703,7 +4701,7 @@ function drawSubseaBop() {
     bits.push(`<text x="190" y="${ry}" text-anchor="end" fill="#38f87b" font-size="8.5" font-weight="700" font-family="Consolas, monospace">${Math.round(val)} ${u}</text>`);
   });
 
-  // Emergency Disconnect Station on Left (Image 3)
+  // Emergency Disconnect Station on Left
   const edsGuardUp = Boolean(bopGuardOpen.eds);
   bits.push(`<rect x="40" y="398" width="160" height="95" rx="4" fill="#141a22" stroke="#450a0a" stroke-width="1.5"/>`);
   bits.push(`<text x="120" y="414" text-anchor="middle" fill="#fca5a5" font-size="8" font-weight="800">EMERGENCY DISCONNECT (EDS)</text>`);
@@ -4725,7 +4723,7 @@ function drawSubseaBop() {
   }
   bits.push(`<text x="120" y="482" text-anchor="middle" fill="#94a3b8" font-size="7">REQUIRES TWO-HAND INTERLOCK</text>`);
 
-  // --- CENTER PANEL: Subsea Stack Elevation Synoptic (Image 3) ---
+  // --- CENTER PANEL: Subsea Stack Elevation Synoptic ---
   const CX = 440, SW = 150;
   bits.push(`<rect x="230" y="150" width="420" height="360" rx="6" fill="url(#svg-metal-plate)" stroke="#475569" stroke-width="2"/>`);
   bits.push(`<rect x="230" y="150" width="420" height="360" rx="6" fill="url(#svg-brushed-grain)"/>`);
@@ -4803,7 +4801,7 @@ function drawSubseaBop() {
   bits.push(`<line x1="230" y1="446" x2="650" y2="446" stroke="#ca8a04" stroke-width="2"/>`);
   bits.push(`<text x="245" y="460" fill="#eab308" font-size="8" font-weight="700">MUDLINE SEABED (DEPTH: 5,280 FT)</text>`);
 
-  // --- RIGHT PANEL: Telemetry & Position Legend (Image 3) ---
+  // --- RIGHT PANEL: Telemetry & Position Legend ---
   bits.push(`<rect x="670" y="150" width="180" height="360" rx="4" fill="url(#svg-metal-plate)" stroke="#475569" stroke-width="2"/>`);
   bits.push(`<rect x="670" y="150" width="180" height="360" rx="4" fill="url(#svg-brushed-grain)"/>`);
   bits.push(`<rect x="672" y="152" width="176" height="356" rx="3" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1"/>`);
@@ -4833,12 +4831,12 @@ function drawSubseaBop() {
     bits.push(`<text x="830" y="${vy + 3}" text-anchor="end" fill="#cbd5e1" font-size="7" font-weight="700">${st}</text>`);
   });
 
-  // Stamped Serial Placard at bottom (Images 3 & 4)
+  // Stamped Serial Placard at bottom
   bits.push(`<rect x="230" y="520" width="420" height="26" rx="2" fill="url(#svg-metal-plate)" stroke="#475569" stroke-width="1.5"/>`);
   bits.push(`<rect x="230" y="520" width="420" height="26" rx="2" fill="url(#svg-brushed-grain)"/>`);
   bits.push(`<circle cx="238" cy="533" r="2.5" fill="#1e293b"/>`);
   bits.push(`<circle cx="642" cy="533" r="2.5" fill="#1e293b"/>`);
-  bits.push(`<text x="440" y="537" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="900" letter-spacing="0.1em" style="text-shadow:0 1px 0 rgba(255,255,255,0.85)">SUBSEA ELECTRO-HYDRAULIC MUX PANEL &bull; S/N: 1E:B 728 &bull; API 16D / 53</text>`);
+  bits.push(`<text x="440" y="537" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="900" letter-spacing="0.1em" style="text-shadow:0 1px 0 rgba(255,255,255,0.85)">SUBSEA ELECTRO-HYDRAULIC MUX PANEL</text>`);
 
   svg.innerHTML = bits.join("");
 
@@ -5207,7 +5205,7 @@ function drawLineup(valves) {
 }
 
 // =========================================================================
-// TWO-HANDED BOP INTERLOCK & SAFETY GUARD STATE (API 53 / 16D)
+// TWO-HANDED BOP INTERLOCK & SAFETY GUARD STATE
 // =========================================================================
 let bopMasterEngaged = false;
 let bopGuardOpen = { blind_rams: false, shear_rams: false, eds: false };
@@ -5234,8 +5232,8 @@ function updateMasterInterlockUI() {
   }
   if (heading && !deck?.classList.contains("alert-pulse")) {
     heading.textContent = engaged 
-      ? "API 53 TWO-HANDED INTERLOCK: ENGAGED / READY TO ACTUATE"
-      : "API 53 TWO-HANDED INTERLOCK: READY";
+      ? "TWO-HANDED INTERLOCK: ENGAGED / READY TO ACTUATE"
+      : "TWO-HANDED INTERLOCK: READY";
     heading.style.color = engaged ? "#4ade80" : "#e2e8f0";
   }
   if (sub && !deck?.classList.contains("alert-pulse")) {
@@ -5308,7 +5306,7 @@ async function toggleValve(name) {
 }
 
 // =========================================================================
-// CYBERBASE DUAL-COCKPIT DRILLER STATION MANAGEMENT (Image 1)
+// DUAL-COCKPIT DRILLER STATION MANAGEMENT
 // =========================================================================
 let cockpitMode = "dual";
 let leftScreen = "driller";
@@ -5317,12 +5315,12 @@ let rightScreen = "bop";
 function updateCockpitLayout() {
   const isPopout = document.body.classList.contains("is-popout");
   if (isPopout) {
-    document.body.classList.remove("cyberbase-dual");
+    document.body.classList.remove("chair-dual");
     return;
   }
 
   if (cockpitMode === "dual") {
-    document.body.classList.add("cyberbase-dual");
+    document.body.classList.add("chair-dual");
     $("btn-mode-dual")?.classList.add("active");
     $("btn-mode-single")?.classList.remove("active");
 
@@ -5351,7 +5349,7 @@ function updateCockpitLayout() {
     if (leftScreen === "sheet" || rightScreen === "sheet") loadSheet();
     if (leftScreen === "debrief" || rightScreen === "debrief") loadDebrief();
   } else {
-    document.body.classList.remove("cyberbase-dual");
+    document.body.classList.remove("chair-dual");
     $("btn-mode-dual")?.classList.remove("active");
     $("btn-mode-single")?.classList.add("active");
 
@@ -5514,7 +5512,7 @@ async function loadDebrief() {
         <span class="sev-${e.severity}">${e.message}</span></div>`).join("")
     : `<div style="color:#8d99a4;padding:8px 0">Nothing worth reporting — the well was never in trouble.</div>`;
 
-  // Fetch AI-powered competency evaluation
+  // Fetch rule-based evaluation
   try {
     const ai = await api(`/api/sessions/${sessionId}/ai-debrief`);
     if ($("ai-score-badge")) {
@@ -5573,7 +5571,7 @@ async function loadDebrief() {
   loadKillPlotMetadata();
 }
 
-/* -------------------------- certified kill plot ----------------------- */
+/* -------------------------- kill plot ----------------------- */
 async function loadKillPlotMetadata() {
   if (!sessionId) return;
   try {
@@ -6045,7 +6043,7 @@ const SCREEN_TITLES = {
   pits: "Mud Pits, PVT & Calibrated Trip Tank",
   well: "Live Wellbore & Stratigraphy Schematic",
   sheet: "Kill Sheet Calculator & Step-Down Schedule",
-  debrief: "Post-Run Assessment & AI Coach",
+  debrief: "Post-Run Assessment & Coaching",
   guide: "Simulator Operations Guide"
 };
 
@@ -6340,7 +6338,7 @@ function playValveHandwheelTurn() {
   } catch (_) {}
 }
 
-function playKoomeyPumpChuff() {
+function playAccumPumpChuff() {
   if (!audioEnabled || !audioCtx) return;
   const now = audioCtx.currentTime;
   try {
@@ -7311,7 +7309,7 @@ function initBopInterlockUI() {
     });
   }
 
-  // Spacebar 2-Handed Interlock Support (API 53 standard)
+  // Spacebar 2-Handed Interlock Support
   window.addEventListener("keydown", (e) => {
     if (e.code === "Space" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
       if (!bopMasterEngaged) {
@@ -7332,7 +7330,7 @@ function initBopInterlockUI() {
   });
 }
 
-function initKoomeyHpuUI() {
+function initAccumHpuUI() {
   if ($("btn-reg-dec")) $("btn-reg-dec").onclick = () => {
     annularRegulatorPsi = Math.max(500, annularRegulatorPsi - 100);
     if ($("acc-ann-psi")) $("acc-ann-psi").textContent = annularRegulatorPsi.toLocaleString() + " psi";
@@ -7354,7 +7352,7 @@ function initKoomeyHpuUI() {
     if (currentGauges) updateGauges(currentGauges);
   };
   if ($("btn-force-charge")) $("btn-force-charge").onclick = () => {
-    if (typeof playKoomeyPumpChuff === "function") playKoomeyPumpChuff();
+    if (typeof playAccumPumpChuff === "function") playAccumPumpChuff();
     if ($("txt-triplex-stat")) $("txt-triplex-stat").textContent = "PUMPING...";
     setTimeout(() => {
       if ($("txt-triplex-stat")) $("txt-triplex-stat").textContent = "AUTO";
@@ -7362,7 +7360,7 @@ function initKoomeyHpuUI() {
   };
 }
 
-function initCyberbaseUI() {
+function initChairUI() {
   if ($("btn-mode-dual")) {
     $("btn-mode-dual").onclick = () => {
       cockpitMode = "dual";
@@ -7379,7 +7377,7 @@ function initCyberbaseUI() {
     $("btn-cockpit-swap").onclick = swapCockpitScreens;
   }
 
-  // Left & Right display screen pickers (Image 1)
+  // Left & Right display screen pickers
   document.querySelectorAll("#picker-left button[data-pick]").forEach(btn => {
     btn.onclick = () => setLeftCockpitScreen(btn.dataset.pick);
   });
@@ -7418,7 +7416,7 @@ function initCyberbaseUI() {
       if (typeof playGuardSnap === "function") playGuardSnap();
     };
   }
-  const btnCyberEds = $("btn-cyberbase-eds");
+  const btnCyberEds = $("btn-chair-eds");
   if (btnCyberEds) {
     btnCyberEds.onclick = async () => {
       if (!bopGuardOpen.eds) {
@@ -7434,92 +7432,92 @@ function initCyberbaseUI() {
   }
 }
 
-/* ================= SWACO SUPER CHOKE CONSOLE & TACTICAL ARMRESTS ================= */
-let swacoSpeedRate = 1.5; // % per second
-let swacoStrokeOffset = 0;
-let swacoLeverTimer = null;
+/* ================= REMOTE CHOKE CONSOLE & TACTICAL ARMRESTS ================= */
+let rcpSpeedRate = 1.5; // % per second
+let rcpStrokeOffset = 0;
+let rcpLeverTimer = null;
 
-function setSwacoChokeSpeed(spd) {
-  swacoSpeedRate = spd;
-  document.querySelectorAll(".swaco-speed-btn").forEach(btn => {
-    btn.classList.toggle("active", Math.abs(Number(btn.dataset.swacospeed) - spd) < 0.05);
+function setRcpChokeSpeed(spd) {
+  rcpSpeedRate = spd;
+  document.querySelectorAll(".rcp-speed-btn").forEach(btn => {
+    btn.classList.toggle("active", Math.abs(Number(btn.dataset.rcpspeed) - spd) < 0.05);
   });
-  if ($("lbl-swaco-speed")) $("lbl-swaco-speed").textContent = `RATE: ${spd.toFixed(1)}% / SEC`;
+  if ($("lbl-rcp-speed")) $("lbl-rcp-speed").textContent = `RATE: ${spd.toFixed(1)}% / SEC`;
   if (typeof playSwitchClick === "function") playSwitchClick();
 }
 
-function stepSwacoChoke(delta) {
+function stepRcpChoke(delta) {
   const cur = Number($("choke").value || 0);
   const nextVal = Math.max(0, Math.min(100, cur + delta));
   $("choke").value = nextVal;
   $("choke-read").textContent = nextVal.toFixed(1);
-  if ($("swaco-choke-pct-led")) $("swaco-choke-pct-led").textContent = nextVal.toFixed(1) + "%";
-  if ($("swaco-choke-64ths-led")) $("swaco-choke-64ths-led").textContent = (nextVal / 100 * 64).toFixed(1) + " / 64ths";
+  if ($("rcp-choke-pct-led")) $("rcp-choke-pct-led").textContent = nextVal.toFixed(1) + "%";
+  if ($("rcp-choke-64ths-led")) $("rcp-choke-64ths-led").textContent = (nextVal / 100 * 64).toFixed(1) + " / 64ths";
   send("choke", {percent: nextVal});
 }
 
-function startSwacoLeverActuation(direction) {
-  stopSwacoLeverActuation();
+function startRcpLeverActuation(direction) {
+  stopRcpLeverActuation();
   startChokeHiss();
   const dirSign = direction === "open" ? 1 : -1;
-  const btn = direction === "open" ? $("btn-swaco-choke-open") : $("btn-swaco-choke-close");
+  const btn = direction === "open" ? $("btn-rcp-choke-open") : $("btn-rcp-choke-close");
   if (btn) btn.classList.add("active");
-  const holdBtn = $("btn-swaco-choke-hold");
+  const holdBtn = $("btn-rcp-choke-hold");
   if (holdBtn) holdBtn.style.background = "transparent";
 
   // Tick every 50ms (20 ticks/sec)
-  swacoLeverTimer = setInterval(() => {
-    const step = (swacoSpeedRate / 20.0) * dirSign;
+  rcpLeverTimer = setInterval(() => {
+    const step = (rcpSpeedRate / 20.0) * dirSign;
     const cur = Number($("choke").value || 0);
     const nextVal = Math.max(0, Math.min(100, cur + step));
     $("choke").value = nextVal;
     $("choke-read").textContent = nextVal.toFixed(1);
-    if ($("swaco-choke-pct-led")) $("swaco-choke-pct-led").textContent = nextVal.toFixed(1) + "%";
-    if ($("swaco-choke-64ths-led")) $("swaco-choke-64ths-led").textContent = (nextVal / 100 * 64).toFixed(1) + " / 64ths";
+    if ($("rcp-choke-pct-led")) $("rcp-choke-pct-led").textContent = nextVal.toFixed(1) + "%";
+    if ($("rcp-choke-64ths-led")) $("rcp-choke-64ths-led").textContent = (nextVal / 100 * 64).toFixed(1) + " / 64ths";
     send("choke", {percent: nextVal});
   }, 50);
 }
 
-function stopSwacoLeverActuation() {
-  if (swacoLeverTimer) {
-    clearInterval(swacoLeverTimer);
-    swacoLeverTimer = null;
+function stopRcpLeverActuation() {
+  if (rcpLeverTimer) {
+    clearInterval(rcpLeverTimer);
+    rcpLeverTimer = null;
   }
   stopChokeHiss();
-  if ($("btn-swaco-choke-open")) $("btn-swaco-choke-open").classList.remove("active");
-  if ($("btn-swaco-choke-close")) $("btn-swaco-choke-close").classList.remove("active");
-  if ($("btn-swaco-choke-hold")) $("btn-swaco-choke-hold").style.background = "#1e293b";
+  if ($("btn-rcp-choke-open")) $("btn-rcp-choke-open").classList.remove("active");
+  if ($("btn-rcp-choke-close")) $("btn-rcp-choke-close").classList.remove("active");
+  if ($("btn-rcp-choke-hold")) $("btn-rcp-choke-hold").style.background = "#1e293b";
 }
 
-function initSwacoConsoleUI() {
-  const btnOpen = $("btn-swaco-choke-open");
-  const btnClose = $("btn-swaco-choke-close");
+function initRcpConsoleUI() {
+  const btnOpen = $("btn-rcp-choke-open");
+  const btnClose = $("btn-rcp-choke-close");
   if (btnOpen) {
-    btnOpen.addEventListener("mousedown", (e) => { e.preventDefault(); startSwacoLeverActuation("open"); });
-    btnOpen.addEventListener("touchstart", (e) => { e.preventDefault(); startSwacoLeverActuation("open"); }, { passive: false });
+    btnOpen.addEventListener("mousedown", (e) => { e.preventDefault(); startRcpLeverActuation("open"); });
+    btnOpen.addEventListener("touchstart", (e) => { e.preventDefault(); startRcpLeverActuation("open"); }, { passive: false });
   }
   if (btnClose) {
-    btnClose.addEventListener("mousedown", (e) => { e.preventDefault(); startSwacoLeverActuation("close"); });
-    btnClose.addEventListener("touchstart", (e) => { e.preventDefault(); startSwacoLeverActuation("close"); }, { passive: false });
+    btnClose.addEventListener("mousedown", (e) => { e.preventDefault(); startRcpLeverActuation("close"); });
+    btnClose.addEventListener("touchstart", (e) => { e.preventDefault(); startRcpLeverActuation("close"); }, { passive: false });
   }
-  window.addEventListener("mouseup", stopSwacoLeverActuation);
-  window.addEventListener("touchend", stopSwacoLeverActuation);
+  window.addEventListener("mouseup", stopRcpLeverActuation);
+  window.addEventListener("touchend", stopRcpLeverActuation);
 
-  document.querySelectorAll(".swaco-speed-btn").forEach(btn => {
-    btn.onclick = () => setSwacoChokeSpeed(Number(btn.dataset.swacospeed));
+  document.querySelectorAll(".rcp-speed-btn").forEach(btn => {
+    btn.onclick = () => setRcpChokeSpeed(Number(btn.dataset.rcpspeed));
   });
 
-  const resetBtn = $("btn-swaco-reset-stk");
+  const resetBtn = $("btn-rcp-reset-stk");
   if (resetBtn) {
     resetBtn.onclick = () => {
-      if (currentGauges) swacoStrokeOffset = currentGauges.strokes || 0;
-      if ($("swaco-stk-led")) $("swaco-stk-led").textContent = "0";
+      if (currentGauges) rcpStrokeOffset = currentGauges.strokes || 0;
+      if ($("rcp-stk-led")) $("rcp-stk-led").textContent = "0";
       if (typeof playSwitchClick === "function") playSwitchClick();
     };
   }
 }
 
-function initCyberbaseArmrestUI() {
+function initChairArmrestUI() {
   if ($("btn-cb-kill-spm")) {
     $("btn-cb-kill-spm").onclick = () => {
       if (typeof playSwitchClick === "function") playSwitchClick();
@@ -7568,8 +7566,8 @@ function initCyberbaseArmrestUI() {
       send("strip", {feet_per_min: 30});
     };
   }
-  if ($("btn-cb-chk-close")) $("btn-cb-chk-close").onclick = () => stepSwacoChoke(-0.5);
-  if ($("btn-cb-chk-open")) $("btn-cb-chk-open").onclick = () => stepSwacoChoke(0.5);
+  if ($("btn-cb-chk-close")) $("btn-cb-chk-close").onclick = () => stepRcpChoke(-0.5);
+  if ($("btn-cb-chk-open")) $("btn-cb-chk-open").onclick = () => stepRcpChoke(0.5);
   if ($("btn-cb-chk-shut")) $("btn-cb-chk-shut").onclick = () => {
     $("choke").value = 0;
     send("choke", {percent: 0});
@@ -7596,11 +7594,11 @@ function initCyberbaseArmrestUI() {
 
 async function init() {
   initEdrUI();
-  initCyberbaseUI();
+  initChairUI();
   initBopInterlockUI();
-  initKoomeyHpuUI();
-  initSwacoConsoleUI();
-  initCyberbaseArmrestUI();
+  initAccumHpuUI();
+  initRcpConsoleUI();
+  initChairArmrestUI();
   await loadScenarios();
   const urlParams = new URLSearchParams(window.location.search);
   const sessionParam = urlParams.get("session");

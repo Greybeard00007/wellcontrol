@@ -206,7 +206,7 @@
   .role-card-title { font-weight: 800; font-size: 13px; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; }
   .role-card-desc { font-size: 11px; color: var(--dim); line-height: 1.35; }
 
-  /* Two-Handed API 53 Master Interlock */
+  /* Two-Handed Master Interlock */
   .master-interlock-station {
     display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
     background: #0b0f14; border: 2px solid #334155; border-radius: 6px; padding: 10px 14px;
@@ -257,29 +257,29 @@
     pointer-events: none;
   }
 
-  /* SWACO 3-Position Lever Assembly */
-  .swaco-lever-assembly {
+  /* Choke 3-Position Lever Assembly */
+  .rcp-lever-assembly {
     display: flex; align-items: center; justify-content: space-between;
     background: #090d13; border: 2px solid #334155; border-radius: 24px;
     padding: 3px; max-width: 300px; margin: 10px 0;
   }
-  .swaco-lever-btn {
+  .rcp-lever-btn {
     flex: 1; padding: 7px 4px; font-size: 10.5px; font-weight: 800; border: none;
     border-radius: 18px; cursor: pointer; color: #94a3b8; background: transparent;
     text-transform: uppercase; transition: all 0.1s ease; user-select: none;
   }
-  .swaco-lever-btn.close:active, .swaco-lever-btn.close.active {
+  .rcp-lever-btn.close:active, .rcp-lever-btn.close.active {
     background: radial-gradient(circle, #ef4444 0%, #b91c1c 100%); color: #fff; box-shadow: 0 0 10px #ef4444;
   }
-  .swaco-lever-btn.hold { background: #1e293b; color: #cbd5e1; border: 1px solid #475569; }
-  .swaco-lever-btn.open:active, .swaco-lever-btn.open.active {
+  .rcp-lever-btn.hold { background: #1e293b; color: #cbd5e1; border: 1px solid #475569; }
+  .rcp-lever-btn.open:active, .rcp-lever-btn.open.active {
     background: radial-gradient(circle, #22c55e 0%, #15803d 100%); color: #fff; box-shadow: 0 0 10px #22c55e;
   }
-  .swaco-speed-btn {
+  .rcp-speed-btn {
     font-size: 9.5px; font-weight: 700; padding: 3px 8px; border-radius: 3px;
     background: #1e293b; color: #94a3b8; border: 1px solid #475569; cursor: pointer;
   }
-  .swaco-speed-btn.active {
+  .rcp-speed-btn.active {
     background: #0284c7; color: #fff; border-color: #38bdf8; box-shadow: 0 0 6px #38bdf8;
   }
 </style>
@@ -439,23 +439,23 @@
     <!-- CHOKE OPERATOR PANEL -->
     <div class="card" id="panel-choke">
       <div class="card-title" style="color:var(--choke)">
-        <span>🎛️ Choke Operator & SWACO Console</span>
+        <span>🎛️ Choke Operator & Choke Console</span>
         <span class="pill" id="lock-choke-tag">Active Station</span>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
         <div style="display:flex;align-items:center;gap:6px">
           <span style="font-size:10px;font-weight:700;color:var(--dim)">SPEED:</span>
-          <button class="swaco-speed-btn" id="btn-crew-spd-trim" data-spd="0.2">TRIM (0.2%)</button>
-          <button class="swaco-speed-btn active" id="btn-crew-spd-norm" data-spd="1.5">NORM (1.5%)</button>
-          <button class="swaco-speed-btn" id="btn-crew-spd-fast" data-spd="6.0">FAST (6%)</button>
+          <button class="rcp-speed-btn" id="btn-crew-spd-trim" data-spd="0.2">TRIM (0.2%)</button>
+          <button class="rcp-speed-btn active" id="btn-crew-spd-norm" data-spd="1.5">NORM (1.5%)</button>
+          <button class="rcp-speed-btn" id="btn-crew-spd-fast" data-spd="6.0">FAST (6%)</button>
         </div>
         <div class="mono" style="font-size:11px;color:#38bdf8;font-weight:700" id="crew-choke-64ths">0.0 / 64ths</div>
       </div>
 
-      <div class="swaco-lever-assembly">
-        <button class="swaco-lever-btn close" id="btn-crew-lever-close">◄ CLOSE</button>
-        <button class="swaco-lever-btn hold" id="btn-crew-lever-hold">HOLD</button>
-        <button class="swaco-lever-btn open" id="btn-crew-lever-open">OPEN ►</button>
+      <div class="rcp-lever-assembly">
+        <button class="rcp-lever-btn close" id="btn-crew-lever-close">◄ CLOSE</button>
+        <button class="rcp-lever-btn hold" id="btn-crew-lever-hold">HOLD</button>
+        <button class="rcp-lever-btn open" id="btn-crew-lever-open">OPEN ►</button>
       </div>
 
       <div class="control-row">
@@ -489,12 +489,12 @@
         <span class="pill" id="lock-toolpusher-tag">Active Station</span>
       </div>
 
-      <!-- TWO-HANDED API 53 MASTER INTERLOCK -->
+      <!-- TWO-HANDED MASTER INTERLOCK -->
       <div class="master-interlock-station" id="crew-master-interlock-station">
         <div style="display:flex;align-items:center;gap:10px">
           <span class="interlock-lamp" id="lamp-master-interlock-crew"></span>
           <div>
-            <div style="font-size:11px;font-weight:800;color:#fff;letter-spacing:0.06em">API 53 2-HANDED INTERLOCK</div>
+            <div style="font-size:11px;font-weight:800;color:#fff;letter-spacing:0.06em">2-HANDED INTERLOCK</div>
             <div style="font-size:10px;color:var(--dim)" id="txt-crew-interlock-sub">Depress [MASTER VALVE] or hold SPACEBAR to operate preventers</div>
           </div>
         </div>
@@ -521,7 +521,7 @@
         </div>
       </div>
       <div style="display:flex;gap:16px;margin-top:12px;font-size:11px">
-        <div>Koomey Accumulator: <b id="tp-acc" class="mono">—</b> psi</div>
+        <div>Accumulator: <b id="tp-acc" class="mono">—</b> psi</div>
         <div>Manifold Pressure: <b id="tp-man" class="mono">—</b> psi</div>
         <div>Fracture Margin: <b id="tp-margin" class="mono">—</b> psi</div>
       </div>
@@ -1015,7 +1015,7 @@ document.getElementById("choke-slider").onchange = (e) => {
   sendAction("choke", {percent: Number(e.target.value)});
 };
 
-// Master Interlock & Guard State (API 53 / 16D)
+// Master Interlock & Guard State 
 let bopMasterEngaged = false;
 let bopGuardOpen = { blind: false };
 
@@ -1091,13 +1091,13 @@ if (guardBlind) {
   };
 }
 
-// SWACO Choke Lever & Speed Selector
+// Choke Lever & Speed Selector
 let crewChokeSpeed = 1.5;
 let crewLeverTimer = null;
-document.querySelectorAll(".swaco-speed-btn").forEach(btn => {
+document.querySelectorAll(".rcp-speed-btn").forEach(btn => {
   btn.onclick = () => {
     crewChokeSpeed = Number(btn.dataset.spd);
-    document.querySelectorAll(".swaco-speed-btn").forEach(x => x.classList.remove("active"));
+    document.querySelectorAll(".rcp-speed-btn").forEach(x => x.classList.remove("active"));
     btn.classList.add("active");
     playSwitchClick();
   };
@@ -1180,7 +1180,7 @@ document.querySelectorAll("button[data-act]").forEach(b => {
           station.classList.add("lockout");
           setTimeout(() => station.classList.remove("lockout"), 600);
         }
-        alert("API 53 TWO-HANDED INTERLOCK REQUIRED: Depress & hold [MASTER VALVE] button or hold SPACEBAR while operating any BOP element.");
+        alert("TWO-HANDED INTERLOCK REQUIRED: Depress & hold [MASTER VALVE] button or hold SPACEBAR while operating any BOP element.");
         return;
       }
       if (b.dataset.name === "blind_rams" && !bopGuardOpen.blind) {
