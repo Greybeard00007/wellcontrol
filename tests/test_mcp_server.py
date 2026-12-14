@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import pytest
 
+from wellcontrol import mcp_server
 from wellcontrol.mcp_server import (
+    MAX_SIM_SESSIONS,
+    ToolInputError,
     build_mcp_server,
     evaluate_kill_methods,
     plan_stripping_and_snubbing,
@@ -149,3 +152,123 @@ class TestMCPServerRegistration:
         pytest.importorskip("mcp", reason="pip install -e '.[mcp]'")
         server = build_mcp_server()
         assert server.name == "wellcontrol"
+
+
+class TestInputValidation:
+    """The MCP server is the guardrail between a model and the pressure math.
+    It must refuse impossible readings rather than plan on them, and say which
+    argument was wrong so the agent can correct it."""
+
+    @pytest.mark.parametrize(
+        "kwargs, named",
+        [
+            ({"sidpp_psi": -500.0}, "sidpp_psi"),
+            ({"sicp_psi": -1.0}, "sicp_psi"),
+            ({"pit_gain_bbl": 0.0}, "pit_gain_bbl"),
+            ({"mud_weight_ppg": 0.0}, "mud_weight_ppg"),
+            ({"mud_weight_ppg": 30.0}, "mud_weight_ppg"),
+            ({"bit_off_bottom_ft": -10.0}, "bit_off_bottom_ft"),
+            ({"gas_migration_rate_ft_per_hr": -5.0}, "gas_migration_rate_ft_per_hr"),
+            ({"sidpp_psi": float("nan")}, "sidpp_psi"),
+            ({"sidpp_psi": float("inf")}, "sidpp_psi"),
+        ],
+    )
+    def test_impossible_readings_are_refused(self, kwargs, named):
+        for tool in (evaluate_kill_methods, plan_well_kill):
+            with pytest.raises(ToolInputError, match=named):
+                tool(**kwargs)
+
+    def test_negative_sidpp_used_to_give_a_usable_plan(self):
+        """The case that prompted this: SIDPP -500 returned usable=True with
+        kill mud lighter than the mud in the hole."""
+        with pytest.raises(ToolInputError, match="negative SIDPP"):
+            plan_well_kill(method_key="drillers", sidpp_psi=-500.0)
+
+    def test_specific_gravity_passed_as_ppg_gets_a_hint(self):
+        with pytest.raises(ToolInputError, match=r"specific gravity.*10\.0"):
+            plan_well_kill(mud_weight_ppg=1.2)
+
+    def test_every_problem_is_reported_at_once(self):
+        with pytest.raises(ToolInputError) as info:
+            plan_well_kill(mud_weight_ppg=0.0, pit_gain_bbl=0.0)
+        assert len(info.value.problems) == 2
+
+    def test_errors_are_value_errors(self):
+        """Existing callers catching ValueError keep working."""
+        assert issubclass(ToolInputError, ValueError)
+
+    def test_unknown_method_is_refused_with_the_choices(self):
+        with pytest.raises(ToolInputError, match="wait_and_weight"):
+            plan_well_kill(method_key="nope")
+
+    def test_bit_pulled_above_the_bha_is_refused(self):
+        with pytest.raises(ToolInputError, match="bit_off_bottom_ft"):
+            plan_well_kill(bit_off_bottom_ft=1e6)
+
+    def test_sicp_below_sidpp_is_planned_but_flagged(self):
+        result = plan_well_kill(sidpp_psi=900.0, sicp_psi=200.0)
+        assert any("below SIDPP" in w for w in result["input_warnings"])
+
+    def test_normal_inputs_carry_no_warnings(self):
+        result = plan_well_kill()
+        assert result["input_warnings"] == []
+        assert result["usable"] is True
+        evaluated = evaluate_kill_methods()
+        assert evaluated["input_warnings"] == []
+        assert evaluated["shut_in_essentials"]["influx_gradient_from_readings"] is True
+
+    def test_stripping_inputs_are_checked(self):
+        with pytest.raises(ToolInputError) as info:
+            plan_stripping_and_snubbing(
+                direction="sideways", pipe_od_in=3.0, pipe_id_in=4.0
+            )
+        text = str(info.value)
+        assert "direction" in text
+        assert "pipe_id_in" in text
+
+    def test_stripping_direction_is_no_longer_guessed(self):
+        """Anything but 'in' used to be read as 'out'."""
+        with pytest.raises(ToolInputError, match="direction"):
+            plan_stripping_and_snubbing(direction="down")
+        assert plan_stripping_and_snubbing(direction=" IN ")["summary"]
+
+
+class TestSimulatorToolLimits:
+    def test_controls_out_of_range_are_refused(self):
+        with pytest.raises(ToolInputError) as info:
+            simulator_create_or_step(choke_percent=500.0, pump_spm=-5.0)
+        text = str(info.value)
+        assert "choke_percent" in text
+        assert "pump_spm" in text
+
+    def test_advance_is_capped(self):
+        with pytest.raises(ToolInputError, match="advance_seconds"):
+            simulator_create_or_step(advance_seconds=86400.0)
+
+    def test_unknown_scenario_is_refused(self):
+        with pytest.raises(ToolInputError, match="drillers"):
+            simulator_create_or_step(scenario="nope")
+
+    def test_a_valve_typo_changes_nothing(self):
+        first = simulator_create_or_step(scenario="drillers")
+        sid = first["session_id"]
+        session = mcp_server._SIM_SESSIONS[sid]
+        before = {v.name: v.state for v in session.simulator.flow_path.valves}
+        with pytest.raises(ToolInputError, match="nope"):
+            simulator_create_or_step(
+                session_id=sid, open_valves=["choke_1"], close_valves=["nope"]
+            )
+        after = {v.name: v.state for v in session.simulator.flow_path.valves}
+        assert after == before
+
+    def test_sessions_are_capped(self):
+        for _ in range(MAX_SIM_SESSIONS + 5):
+            simulator_create_or_step(scenario="drillers")
+        assert len(mcp_server._SIM_SESSIONS) == MAX_SIM_SESSIONS
+
+    def test_using_a_session_keeps_it(self):
+        keep = simulator_create_or_step(scenario="drillers")["session_id"]
+        for _ in range(MAX_SIM_SESSIONS - 1):
+            simulator_create_or_step(scenario="drillers")
+            simulator_create_or_step(session_id=keep)
+        assert keep in mcp_server._SIM_SESSIONS
