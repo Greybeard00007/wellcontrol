@@ -16,10 +16,23 @@ Run over stdio for Claude Desktop, Cursor, or OpenAI Agents SDK::
 
 from __future__ import annotations
 
+import functools
+import json
+import logging
 import math
+import os
+import subprocess
+import time
 from collections import OrderedDict
 from dataclasses import replace
-from typing import Any
+from pathlib import Path
+from typing import Annotated, Any, Literal
+
+try:  # pydantic arrives with the [mcp] extra; the tool functions work without it
+    from pydantic import Field as _Field
+except ImportError:  # pragma: no cover - core install without [mcp]
+    def _Field(*_args: Any, **_kwargs: Any) -> None:  # type: ignore[misc]
+        return None
 
 from . import examples
 from .methods import METHODS, WellState, applicability_matrix, plan_kill, strip_then_kill
@@ -50,6 +63,101 @@ MAX_ADVANCE_SECONDS = 3600.0
 MUD_WEIGHT_RANGE_PPG = (6.0, 22.0)
 MAX_SHUT_IN_PRESSURE_PSI = 20000.0
 MAX_MIGRATION_FT_PER_HR = 20000.0
+
+log = logging.getLogger("wellcontrol.mcp")
+
+#: What every connected agent is told before its first call. These are the
+#: rules the eval in eval/ checks an agent against.
+SERVER_INSTRUCTIONS = """\
+Deterministic well control calculations for an agent. Rules:
+1. Quote numbers from tool results. Do not recompute, adjust or derive pressures,
+   weights, volumes or strokes yourself; if a figure you need is not in a result,
+   say so instead of calculating it.
+2. The planning tools work on six built-in reference wells (surface or subsea BOP;
+   vertical, deviated or horizontal). Your readings replace the reference well's
+   shut-in readings, mud weight and pit gain; depth, shoe, fracture gradient, string,
+   pump and slow circulating rate stay the reference well's. Every plan carries a
+   `well_basis` field that says so. Never present a plan as a kill sheet for the
+   user's own well.
+3. Relay every entry in `input_warnings` and `feasibility_blockers` to the user.
+4. A refused call lists every bad argument at once. Fix them all, or ask the user,
+   before retrying. Do not guess units: ask whether a mud weight is ppg or SG.
+5. These are engineering aids for training and planning. A competent person checks
+   any figure against the rig's own kill sheet before it is used on a well.
+"""
+
+BopName = Literal["surface", "subsea"]
+TrajectoryName = Literal["vertical", "deviated", "horizontal"]
+MethodKey = Literal[
+    "drillers", "wait_and_weight", "volumetric", "stripping", "lube_and_bleed", "reverse", "bullhead"
+]
+FollowOnMethod = Literal["drillers", "wait_and_weight"]
+StripDirectionName = Literal["in", "out"]
+ScenarioKey = Literal[tuple(scenario.key for scenario in SCENARIOS)]  # type: ignore[valid-type]
+Detail = Literal["summary", "full"]
+
+
+def _arg(
+    description: str,
+    *,
+    minimum: float | None = None,
+    maximum: float | None = None,
+    exclusive_minimum: float | None = None,
+) -> Any:
+    """Parameter metadata for the tool schema.
+
+    Ranges go in the schema for the model to read, but are *checked* by the
+    validators below, so a bad value gets one error listing every problem
+    (with hints such as "that looks like SG") rather than a bare schema error.
+    """
+    extra = {
+        key: value
+        for key, value in (
+            ("minimum", minimum),
+            ("maximum", maximum),
+            ("exclusiveMinimum", exclusive_minimum),
+        )
+        if value is not None
+    }
+    return _Field(description=description, json_schema_extra=extra or None)
+
+
+_BOP = Annotated[BopName, _arg("BOP location of the reference well: 'surface' or 'subsea'.")]
+_TRAJ = Annotated[
+    TrajectoryName, _arg("Trajectory of the reference well: 'vertical', 'deviated' or 'horizontal'.")
+]
+_SIDPP = Annotated[
+    float | None,
+    _arg(
+        "Shut-in drill pipe pressure, psi. Omit to use the reference well's. A negative value is refused.",
+        minimum=0, maximum=MAX_SHUT_IN_PRESSURE_PSI,
+    ),
+]
+_SICP = Annotated[
+    float | None,
+    _arg("Shut-in casing pressure, psi. Omit to use the reference well's.", minimum=0, maximum=MAX_SHUT_IN_PRESSURE_PSI),
+]
+_PIT = Annotated[
+    float | None,
+    _arg("Pit gain (influx volume taken), bbl. Omit to use the reference well's.", exclusive_minimum=0),
+]
+_MW = Annotated[
+    float | None,
+    _arg(
+        "Mud weight in the hole, ppg (not specific gravity). Omit to use the reference well's.",
+        minimum=MUD_WEIGHT_RANGE_PPG[0], maximum=MUD_WEIGHT_RANGE_PPG[1],
+    ),
+]
+_OFF_BOTTOM = Annotated[
+    float, _arg("Distance the bit is off bottom, ft measured depth. 0 means on bottom.", minimum=0)
+]
+_MIGRATION = Annotated[
+    float | None,
+    _arg(
+        "Measured gas migration rate, ft/hr. Omit unless measured: zero means migration is not assumed.",
+        minimum=0, maximum=MAX_MIGRATION_FT_PER_HR,
+    ),
+]
 
 
 # --------------------------------------------------------------------------
@@ -158,9 +266,84 @@ def _check_well_overrides(
         raise ToolInputError(problems)
 
 
-def _input_warnings(well: WellState) -> list[str]:
+_READINGS = (
+    ("sidpp_psi", "SIDPP", "psi"),
+    ("sicp_psi", "SICP", "psi"),
+    ("pit_gain_bbl", "pit gain", "bbl"),
+    ("mud_weight_ppg", "mud weight", "ppg"),
+)
+
+
+def _readings_given(**readings: float | None) -> dict[str, float]:
+    return {key: float(value) for key, value in readings.items() if value is not None}
+
+
+def _well_basis(well: WellState, given: dict[str, float]) -> dict[str, Any]:
+    """Which well the numbers describe: always a reference well, never the user's."""
+    return {
+        "reference_well": well.configuration.key,
+        "label": well.configuration.label,
+        "is_your_well": False,
+        "note": (
+            "Built on a reference well. Only the readings listed under "
+            "readings_you_supplied are yours; depth, shoe, fracture gradient, "
+            "string, pump and slow circulating rate are the reference well's. "
+            "Not a kill sheet for any other well."
+        ),
+        "readings_you_supplied": given,
+        "reference_readings_used": {
+            key: getattr(well, key) for key, _, _ in _READINGS if key not in given
+        },
+        "reference_geometry": {
+            "hole_md_ft": round(well.hole_md_ft, 1),
+            "hole_tvd_ft": round(well.hole_tvd_ft, 1),
+            "shoe_md_ft": well.shoe_md_ft,
+            "shoe_tvd_ft": round(well.shoe_tvd_ft, 1) if well.shoe_tvd_ft is not None else None,
+            "frac_gradient_at_shoe_ppg": well.frac_gradient_ppg,
+            "slow_circulating_rate_psi": well.slow_circulating_rate.pressure_psi,
+            "slow_circulating_rate_spm": well.slow_circulating_rate.spm,
+            "choke_line_friction_psi": well.choke_line_friction_psi or None,
+        },
+    }
+
+
+def _feasibility_blockers(well: WellState) -> list[str]:
+    """Combinations of readings that no method can kill, whatever each value alone."""
+    blockers: list[str] = []
+    kmw = well.kill_mud_weight_ppg
+    heaviest = MUD_WEIGHT_RANGE_PPG[1]
+    if kmw > heaviest:
+        blockers.append(
+            f"Kill mud of {kmw:.1f} ppg is heavier than any mud that can be mixed "
+            f"(this tool's limit is {heaviest:g} ppg). No method in this plan is "
+            "workable with these readings; check the gauges and the mud weight."
+        )
+    maasp_at_kill = well.maasp_psi(kmw)
+    if maasp_at_kill is not None and maasp_at_kill < 0:
+        blockers.append(
+            f"MAASP at the kill mud weight is {maasp_at_kill} psi: a column of "
+            f"{kmw:.1f} ppg mud from the shoe to surface would on its own exceed the "
+            "shoe's fracture pressure, so killing the well with it breaks the shoe."
+        )
+    return blockers
+
+
+def _input_warnings(well: WellState, given: dict[str, float] | None = None) -> list[str]:
     """Readings that are possible but suspicious, and what the plan did."""
     warnings: list[str] = []
+    if given:
+        warnings.append(
+            f"Only your {', '.join(name for key, name, _ in _READINGS if key in given) or 'readings'} "
+            f"{'was' if len(given) == 1 else 'were'} applied. Depth, shoe, fracture gradient, string, "
+            f"pump and slow circulating rate are those of the reference well "
+            f"'{well.configuration.label}', not of any real well. Do not present this "
+            "plan as a kill sheet for another well."
+        )
+        for key, name, unit in _READINGS:
+            if key not in given:
+                warnings.append(
+                    f"No {name} given: the reference well's {getattr(well, key):g} {unit} was used."
+                )
     gradient, measured = well.influx_gradient_resolved
     if well.sicp_psi < well.sidpp_psi:
         warnings.append(
@@ -237,24 +420,30 @@ def _build_configured_well(
 
 
 def evaluate_kill_methods(
-    bop: str = "surface",
-    trajectory: str = "vertical",
-    sidpp_psi: float | None = None,
-    sicp_psi: float | None = None,
-    pit_gain_bbl: float | None = None,
-    mud_weight_ppg: float | None = None,
-    bit_off_bottom_ft: float = 0.0,
-    gas_migration_rate_ft_per_hr: float | None = None,
+    bop: _BOP = "surface",
+    trajectory: _TRAJ = "vertical",
+    sidpp_psi: _SIDPP = None,
+    sicp_psi: _SICP = None,
+    pit_gain_bbl: _PIT = None,
+    mud_weight_ppg: _MW = None,
+    bit_off_bottom_ft: _OFF_BOTTOM = 0.0,
+    gas_migration_rate_ft_per_hr: _MIGRATION = None,
+    detail: Annotated[
+        Detail,
+        _arg("'summary' (default): verdict, blockers and shoe margin per method. 'full': adds each method's headline numbers."),
+    ] = "summary",
 ) -> dict[str, Any]:
-    """Evaluate all 7 well control methods on a well and return applicability & shoe margins.
+    """Which of the 7 kill methods work on a reference well, and why the others don't.
 
-    Computes kill mud weight (rounded UP to 0.1 ppg), formation pressure, MAASP
-    (rounded DOWN to whole psi), influx gradient/type, and runs every registered
-    method (Driller's, Wait and Weight, Volumetric, Stripping to Bottom, Lube
-    and Bleed, Reverse Circulation, Bullheading) to report which methods are
-    usable, which are blocked (and why), and what peak pressure each puts on the
-    casing shoe.
+    Returns kill mud weight (rounded up to 0.1 ppg), formation pressure, MAASP
+    (rounded down to a whole psi) and the influx type, then for each method
+    (Driller's, Wait and Weight, Volumetric, Stripping to Bottom, Lube and
+    Bleed, Reverse Circulation, Bullheading) whether it is usable, its blockers
+    and warnings, and its peak casing shoe pressure against fracture.
+    Use plan_well_kill for one method's full procedure and schedule.
     """
+    if detail not in ("summary", "full"):
+        raise ToolInputError([f"detail must be 'summary' or 'full', got {detail!r}."])
     well = _build_configured_well(
         bop=bop,
         trajectory=trajectory,
@@ -265,6 +454,10 @@ def evaluate_kill_methods(
         bit_off_bottom_ft=bit_off_bottom_ft,
         gas_migration_rate_ft_per_hr=gas_migration_rate_ft_per_hr,
     )
+    given = _readings_given(
+        sidpp_psi=sidpp_psi, sicp_psi=sicp_psi, pit_gain_bbl=pit_gain_bbl, mud_weight_ppg=mud_weight_ppg
+    )
+    infeasible = _feasibility_blockers(well)
     try:
         matrix = applicability_matrix(well)
     except ValueError as exc:
@@ -283,24 +476,28 @@ def evaluate_kill_methods(
             if (frac is not None and peak_shoe is not None)
             else None
         )
-        methods_report[method.key] = {
+        report: dict[str, Any] = {
             "name": method.name,
-            "summary": method.summary,
-            "circulates": method.circulates,
-            "usable": plan.applicability.usable,
-            "blockers": list(plan.applicability.blockers),
+            "usable": plan.applicability.usable and not infeasible,
+            "blockers": infeasible + list(plan.applicability.blockers),
             "warnings": list(plan.applicability.warnings),
             "peak_shoe_pressure_psi": (
                 round(peak_shoe) if peak_shoe is not None else None
             ),
             "shoe_fracture_pressure_psi": round(frac) if frac is not None else None,
             "shoe_margin_psi": margin,
-            "headline_metrics": dict(plan.summary),
         }
+        if detail == "full":
+            report["summary"] = method.summary
+            report["circulates"] = method.circulates
+            report["headline_metrics"] = dict(plan.summary)
+        methods_report[method.key] = report
 
     maasp = well.maasp_psi()
-    return {
-        "input_warnings": _input_warnings(well),
+    result: dict[str, Any] = {
+        "well_basis": _well_basis(well, given),
+        "input_warnings": _input_warnings(well, given),
+        "feasibility_blockers": infeasible,
         "configuration": {
             "key": well.configuration.key,
             "label": well.configuration.label,
@@ -338,47 +535,43 @@ def evaluate_kill_methods(
             k for k, v in methods_report.items() if not v["usable"]
         ],
         "methods": methods_report,
-        "quick_applicability": {
+    }
+    if detail == "full":
+        result["quick_applicability"] = {
             k: {
-                "usable": v.usable,
-                "blocker_count": len(v.blockers),
+                "usable": v.usable and not infeasible,
+                "blocker_count": len(v.blockers) + len(infeasible),
                 "warning_count": len(v.warnings),
             }
             for k, v in matrix.items()
-        },
-    }
+        }
+    return result
 
 
 def plan_well_kill(
-    method_key: str = "wait_and_weight",
-    bop: str = "surface",
-    trajectory: str = "vertical",
-    sidpp_psi: float | None = None,
-    sicp_psi: float | None = None,
-    pit_gain_bbl: float | None = None,
-    mud_weight_ppg: float | None = None,
-    bit_off_bottom_ft: float = 0.0,
-    gas_migration_rate_ft_per_hr: float | None = None,
-    include_strip_then_kill: bool = False,
-    follow_on_kill_method: str = "drillers",
+    method_key: Annotated[MethodKey, _arg("Kill method to plan.")] = "wait_and_weight",
+    bop: _BOP = "surface",
+    trajectory: _TRAJ = "vertical",
+    sidpp_psi: _SIDPP = None,
+    sicp_psi: _SICP = None,
+    pit_gain_bbl: _PIT = None,
+    mud_weight_ppg: _MW = None,
+    bit_off_bottom_ft: _OFF_BOTTOM = 0.0,
+    gas_migration_rate_ft_per_hr: _MIGRATION = None,
+    include_strip_then_kill: Annotated[
+        bool,
+        _arg("With the bit off bottom, also plan stripping to bottom followed by a circulating kill."),
+    ] = False,
+    follow_on_kill_method: Annotated[
+        FollowOnMethod, _arg("Circulating kill after stripping, when include_strip_then_kill is true.")
+    ] = "drillers",
 ) -> dict[str, Any]:
-    """Generate a complete well control kill plan and drill pipe pressure schedule.
+    """Full kill plan for one method on a reference well: procedure, schedule and shoe check.
 
-    Args:
-        method_key: One of ``"drillers"``, ``"wait_and_weight"``, ``"volumetric"``,
-            ``"stripping"``, ``"lube_and_bleed"``, ``"reverse"``, or ``"bullhead"``.
-        bop: ``"surface"`` or ``"subsea"``.
-        trajectory: ``"vertical"``, ``"deviated"``, or ``"horizontal"``.
-        sidpp_psi: Shut-in drill pipe pressure (psi). Uses preset default if None.
-        sicp_psi: Shut-in casing pressure (psi). Uses preset default if None.
-        pit_gain_bbl: Recorded pit gain (bbl). Uses preset default if None.
-        mud_weight_ppg: Current mud weight in hole (ppg). Uses preset default if None.
-        bit_off_bottom_ft: Distance of bit off bottom (ft MD).
-        gas_migration_rate_ft_per_hr: Measured gas migration rate (ft/hr).
-        include_strip_then_kill: When True and ``bit_off_bottom_ft > 0``, also
-            computes the combined two-phase :func:`strip_then_kill` sequence.
-        follow_on_kill_method: ``"drillers"`` or ``"wait_and_weight"`` for phase 2
-            when ``include_strip_then_kill`` is True.
+    Returns the headline kill sheet numbers (kill mud weight, ICP, FCP, strokes,
+    MAASP, peak shoe pressure and margin), each stage with its actions, and the
+    drill pipe pressure schedule as segments. ``pressure_reverses`` marks a
+    segment where pressure must be taken up, not down (a horizontal lateral).
     """
     well = _build_configured_well(
         bop=bop,
@@ -405,12 +598,18 @@ def plan_well_kill(
             f"got {follow_on_kill_method!r}."
         ])
 
+    given = _readings_given(
+        sidpp_psi=sidpp_psi, sicp_psi=sicp_psi, pit_gain_bbl=pit_gain_bbl, mud_weight_ppg=mud_weight_ppg
+    )
+    infeasible = _feasibility_blockers(well)
     result: dict[str, Any] = {
-        "input_warnings": _input_warnings(well),
+        "well_basis": _well_basis(well, given),
+        "input_warnings": _input_warnings(well, given),
+        "feasibility_blockers": infeasible,
         "method_key": plan.method_key,
         "method_name": plan.method_name,
-        "usable": plan.applicability.usable,
-        "blockers": list(plan.applicability.blockers),
+        "usable": plan.applicability.usable and not infeasible,
+        "blockers": infeasible + list(plan.applicability.blockers),
         "warnings": list(plan.applicability.warnings),
         "summary": dict(plan.summary),
         "peak_shoe_pressure_psi": (
@@ -472,32 +671,37 @@ def plan_well_kill(
 
 
 def plan_stripping_and_snubbing(
-    pipe_od_in: float = 5.0,
-    pipe_id_in: float = 4.276,
-    pipe_weight_lb_per_ft: float = 19.5,
-    stand_length_ft: float = 93.0,
-    start_depth_md_ft: float = 6000.0,
-    target_depth_md_ft: float = 10000.0,
-    annular_capacity_bbl_per_ft: float = 0.0459,
-    mud_weight_ppg: float = 10.5,
-    surface_pressure_psi: float = 900.0,
-    direction: str = "in",
-    has_float: bool = True,
-    migration_rate_ft_per_hr: float = 0.0,
-    minutes_per_stand: float = 5.0,
-    gas_volume_bbl: float = 20.0,
-    running_speed_ft_per_min: float = 30.0,
-    hole_id_in: float = 8.5,
-    plastic_viscosity_cp: float = 18.0,
-    yield_point_lbf_100ft2: float = 14.0,
+    pipe_od_in: Annotated[float, _arg("Pipe outside diameter, in.", exclusive_minimum=0)] = 5.0,
+    pipe_id_in: Annotated[float, _arg("Pipe inside diameter, in. Must be less than pipe_od_in.", minimum=0)] = 4.276,
+    pipe_weight_lb_per_ft: Annotated[float, _arg("Nominal pipe weight in air, lb/ft.", exclusive_minimum=0)] = 19.5,
+    stand_length_ft: Annotated[float, _arg("Length of one stand, ft (93 for triples).", exclusive_minimum=0)] = 93.0,
+    start_depth_md_ft: Annotated[float, _arg("Pipe depth at the start, ft MD.", minimum=0)] = 6000.0,
+    target_depth_md_ft: Annotated[float, _arg("Pipe depth at the end, ft MD.", minimum=0)] = 10000.0,
+    annular_capacity_bbl_per_ft: Annotated[
+        float, _arg("Annular capacity around the pipe, bbl/ft. Sets the migration bleed per stand.", exclusive_minimum=0)
+    ] = 0.0459,
+    mud_weight_ppg: Annotated[
+        float,
+        _arg("Mud weight, ppg (not specific gravity).", minimum=MUD_WEIGHT_RANGE_PPG[0], maximum=MUD_WEIGHT_RANGE_PPG[1]),
+    ] = 10.5,
+    surface_pressure_psi: Annotated[float, _arg("Wellhead pressure, psi.", minimum=0)] = 900.0,
+    direction: Annotated[StripDirectionName, _arg("'in' to strip or snub into the well, 'out' to pull out.")] = "in",
+    has_float: Annotated[bool, _arg("True if the string has a float (non-return) valve: closed-end displacement.")] = True,
+    migration_rate_ft_per_hr: Annotated[float, _arg("Measured gas migration rate, ft/hr. 0 if not migrating.", minimum=0)] = 0.0,
+    minutes_per_stand: Annotated[float, _arg("Time to run one stand, minutes.", exclusive_minimum=0)] = 5.0,
+    gas_volume_bbl: Annotated[float, _arg("Gas volume in the well, bbl, for the missed-bleed pressure rise.", minimum=0)] = 20.0,
+    running_speed_ft_per_min: Annotated[float, _arg("Pipe running speed, ft/min, for the surge estimate.", minimum=0)] = 30.0,
+    hole_id_in: Annotated[float, _arg("Hole or casing inside diameter, in. Must exceed pipe_od_in.", exclusive_minimum=0)] = 8.5,
+    plastic_viscosity_cp: Annotated[float, _arg("Mud plastic viscosity, cP.", minimum=0)] = 18.0,
+    yield_point_lbf_100ft2: Annotated[float, _arg("Mud yield point, lbf/100 ft2.", minimum=0)] = 14.0,
 ) -> dict[str, Any]:
-    """Compute CWI stripping and snubbing forces, balance point, and bleed schedule.
+    """Stripping or snubbing pipe through a closed BOP: forces, balance point and bleed volumes.
 
-    Determines whether wellhead pressure acting on the closed-end (or open-end)
-    pipe area outweighs the buoyed string weight (requiring a snubbing unit),
-    computes the exact balance point depth, closed-end vs. open-end displacement,
-    gas migration bleed allowance per stand, surge pressure estimate, and the
-    surface pressure jump if a single stand is stripped without bleeding.
+    Works on the pipe and well you describe (no reference well). Returns whether
+    well pressure on the pipe outweighs its buoyed weight (snubbing needed), the
+    balance point depth, closed- and open-end displacement, the gas migration
+    bleed per stand, a surge estimate, the pressure rise if one stand is run
+    without bleeding, and a per-stand schedule preview.
     """
     problems: list[str] = []
     for name, value in (
@@ -635,28 +839,49 @@ def plan_stripping_and_snubbing(
     }
 
 
-def simulator_list_scenarios() -> list[dict[str, Any]]:
-    """List the built-in well control simulator scenarios and their training objectives."""
-    return [scenario.summary() for scenario in SCENARIOS]
+_SCENARIO_SUMMARY_FIELDS = ("key", "name", "objective", "bop", "trajectory", "start", "has_faults")
+
+
+def simulator_list_scenarios(
+    detail: Annotated[
+        Detail, _arg("'summary' (default): key, name, objective and setting. 'full': adds the briefing and the well's readings.")
+    ] = "summary",
+) -> list[dict[str, Any]]:
+    """List the built-in simulator scenarios (keys for simulator_create_or_step) and their objectives."""
+    if detail not in ("summary", "full"):
+        raise ToolInputError([f"detail must be 'summary' or 'full', got {detail!r}."])
+    scenarios = [scenario.summary() for scenario in SCENARIOS]
+    if detail == "full":
+        return scenarios
+    return [{key: s[key] for key in _SCENARIO_SUMMARY_FIELDS} for s in scenarios]
 
 
 def simulator_create_or_step(
-    session_id: str | None = None,
-    scenario: str = "drillers",
-    choke_percent: float | None = None,
-    pump_spm: float | None = None,
-    strip_fpm: float | None = None,
-    open_valves: list[str] | None = None,
-    close_valves: list[str] | None = None,
-    advance_seconds: float = 0.0,
-    include_debrief: bool = False,
+    session_id: Annotated[
+        str | None, _arg("Session to step. Omit (or give an unknown id) to start a new session of `scenario`.")
+    ] = None,
+    scenario: Annotated[ScenarioKey, _arg("Scenario for a new session; see simulator_list_scenarios.")] = "drillers",
+    choke_percent: Annotated[float | None, _arg("Set the remote choke opening, percent.", minimum=0, maximum=100)] = None,
+    pump_spm: Annotated[float | None, _arg("Set the pump rate, strokes per minute.", minimum=0, maximum=200)] = None,
+    strip_fpm: Annotated[
+        float | None,
+        _arg("Pipe movement, ft/min: positive runs pipe in, negative pulls out, 0 stops.", minimum=-120, maximum=120),
+    ] = None,
+    open_valves: Annotated[
+        list[str] | None, _arg("Valve names to open. A wrong name is refused with the list of valid names.")
+    ] = None,
+    close_valves: Annotated[list[str] | None, _arg("Valve names to close.")] = None,
+    advance_seconds: Annotated[
+        float, _arg("Well time to run after applying the controls, seconds. At most 3600 per call.", minimum=0, maximum=MAX_ADVANCE_SECONDS)
+    ] = 0.0,
+    include_debrief: Annotated[bool, _arg("Include the graded debrief against the scenario standard.")] = False,
 ) -> dict[str, Any]:
-    """Create or step a live forward-dynamic well control simulator session.
+    """Create or step a live well control simulator: set the controls, run time, read the gauges.
 
-    Allows an AI agent to operate the rig floor controls (remote choke, mud pump,
-    BOP stack & manifold valves, and stripping drawworks), advance simulated
-    well time, inspect surface gauges and the latched kill sheet, and request a
-    graded debrief against the scenario standard.
+    Controls are applied first (valves, then choke, pump and pipe), then the
+    well runs for ``advance_seconds``. Returns the gauges, the kill sheet built
+    from the readings the session latched, the latest events and, on request,
+    the debrief. Well time advances only inside this call.
     """
     problems: list[str] = []
     _check_range("choke_percent", choke_percent, 0.0, 100.0, problems)
@@ -723,6 +948,80 @@ def simulator_create_or_step(
     return response
 
 
+@functools.lru_cache(maxsize=1)
+def server_version() -> dict[str, str]:
+    """Library version and, in a git checkout, the commit the server runs."""
+    try:
+        from importlib.metadata import version
+
+        library = version("wellcontrol")
+    except Exception:  # noqa: BLE001 - not installed as a distribution
+        library = "unknown"
+    sha = "unknown"
+    try:
+        sha = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=Path(__file__).resolve().parent,
+            capture_output=True, text=True, timeout=5, check=True,
+        ).stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return {"library_version": library, "git_sha": sha}
+
+
+def _log_call(record: dict[str, Any]) -> None:
+    """One JSON line per tool call: to WELLCONTROL_MCP_LOG if set, else stderr.
+
+    Never stdout, which carries the MCP protocol on the stdio transport.
+    """
+    line = json.dumps(record, default=str)
+    path = os.environ.get("WELLCONTROL_MCP_LOG")
+    if path:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+    else:
+        log.info(line)
+
+
+def instrumented(fn: Any) -> Any:
+    """Wrap a tool: log the call, and add ``meta`` (version, commit) to dict results."""
+
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        started = time.perf_counter()
+        record: dict[str, Any] = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": fn.__name__, "args": kwargs}
+        try:
+            result = fn(*args, **kwargs)
+        except ToolInputError as exc:
+            record.update(ok=False, refused=True, problems=exc.problems)
+            raise
+        except Exception as exc:
+            record.update(ok=False, refused=False, error=repr(exc))
+            raise
+        finally:
+            record["duration_ms"] = round((time.perf_counter() - started) * 1000, 1)
+            if "ok" in record:
+                _log_call(record)
+        if isinstance(result, dict):
+            result = {**result, "meta": {"tool": fn.__name__, **server_version()}}
+        record.update(ok=True, response_chars=len(json.dumps(result, default=str)))
+        _log_call(record)
+        return result
+
+    return wrapper
+
+
+#: (function, title, read_only). The planning tools change nothing; the
+#: simulator tool changes its session's state but nothing outside the process.
+_TOOLS = (
+    (evaluate_kill_methods, "Which kill methods work", True),
+    (plan_well_kill, "Plan a kill", True),
+    (plan_stripping_and_snubbing, "Stripping and snubbing", True),
+    (simulator_list_scenarios, "List simulator scenarios", True),
+    (simulator_create_or_step, "Run the simulator", False),
+)
+
+
 def build_mcp_server() -> Any:
     """Create and configure the MCP server instance registering all wellcontrol tools.
 
@@ -732,18 +1031,46 @@ def build_mcp_server() -> Any:
         from mcp.server.mcpserver import MCPServer as _ServerClass
     except ImportError:
         from mcp.server.fastmcp import FastMCP as _ServerClass  # type: ignore[no-redef]
+    from mcp.types import ToolAnnotations
 
-    server = _ServerClass("wellcontrol")
-    server.tool()(evaluate_kill_methods)
-    server.tool()(plan_well_kill)
-    server.tool()(plan_stripping_and_snubbing)
-    server.tool()(simulator_list_scenarios)
-    server.tool()(simulator_create_or_step)
+    try:
+        from mcp.server.mcpserver.exceptions import ToolError
+    except ImportError:
+        from mcp.server.fastmcp.exceptions import ToolError  # type: ignore[no-redef]
+
+    def refusals_reach_the_model(fn: Any) -> Any:
+        """Re-raise a refusal as the SDK's ToolError.
+
+        ``mcp`` 2.x reports any other exception to the model only as "Error
+        executing tool", which would drop the list of bad arguments the agent
+        needs in order to correct them.
+        """
+
+        @functools.wraps(fn)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return fn(*args, **kwargs)
+            except ToolInputError as exc:
+                raise ToolError(str(exc)) from exc
+
+        return wrapper
+
+    server = _ServerClass("wellcontrol", instructions=SERVER_INSTRUCTIONS)
+    for fn, title, read_only in _TOOLS:
+        annotations = ToolAnnotations(
+            title=title,
+            readOnlyHint=read_only,
+            destructiveHint=False,
+            idempotentHint=read_only,
+            openWorldHint=False,
+        )
+        server.tool(title=title, annotations=annotations)(refusals_reach_the_model(instrumented(fn)))
     return server
 
 
 def main() -> None:
     """Run the wellcontrol MCP server over stdio."""
+    logging.basicConfig(level=logging.INFO, format="%(message)s")  # stderr
     server = build_mcp_server()
     server.run()
 

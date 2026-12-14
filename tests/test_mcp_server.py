@@ -124,9 +124,11 @@ class TestPlanStrippingAndSnubbingTool:
 
 
 class TestSimulatorTools:
-    def test_lists_all_ten_scenarios(self):
+    def test_lists_every_scenario(self):
+        from wellcontrol.sim.scenario import SCENARIOS
+
         scenarios = simulator_list_scenarios()
-        assert len(scenarios) >= 10
+        assert len(scenarios) == len(SCENARIOS)
         keys = {s["key"] for s in scenarios}
         assert {"drillers", "find_the_kick", "volumetric", "stripping"} <= keys
 
@@ -272,3 +274,195 @@ class TestSimulatorToolLimits:
             simulator_create_or_step(scenario="drillers")
             simulator_create_or_step(session_id=keep)
         assert keep in mcp_server._SIM_SESSIONS
+
+
+class TestWellBasis:
+    """A plan is always for a reference well, and the result has to say so,
+    or an agent can present it as a kill sheet for the user's own well."""
+
+    def test_every_plan_names_its_reference_well(self):
+        for result in (plan_well_kill(), evaluate_kill_methods()):
+            basis = result["well_basis"]
+            assert basis["is_your_well"] is False
+            assert basis["reference_well"] == "surface_vertical"
+            assert basis["reference_geometry"]["hole_tvd_ft"] == pytest.approx(10000.0)
+            assert basis["readings_you_supplied"] == {}
+
+    def test_supplied_readings_are_listed_and_the_rest_flagged(self):
+        result = plan_well_kill(sidpp_psi=800.0, sicp_psi=1000.0, mud_weight_ppg=12.0)
+        basis = result["well_basis"]
+        assert basis["readings_you_supplied"] == {"sidpp_psi": 800.0, "sicp_psi": 1000.0, "mud_weight_ppg": 12.0}
+        assert basis["reference_readings_used"] == {"pit_gain_bbl": 20.0}
+        warnings = " ".join(result["input_warnings"])
+        assert "not of any real well" in warnings
+        assert "No pit gain given: the reference well's 20 bbl was used." in result["input_warnings"]
+
+    def test_no_readings_means_no_reference_warning(self):
+        assert plan_well_kill()["input_warnings"] == []
+
+
+class TestFeasibility:
+    """Each reading can be in range while the combination is impossible."""
+
+    def test_unmixable_kill_mud_leaves_no_usable_method(self):
+        result = evaluate_kill_methods(sidpp_psi=19999.0, mud_weight_ppg=21.9)
+        assert result["shut_in_essentials"]["kill_mud_weight_ppg"] > 22.0
+        assert result["usable_methods"] == []
+        assert any("heavier than any mud that can be mixed" in b for b in result["feasibility_blockers"])
+        assert all(not m["usable"] for m in result["methods"].values())
+        assert all(m["blockers"][0] == result["feasibility_blockers"][0] for m in result["methods"].values())
+
+    def test_kill_mud_that_breaks_the_shoe_is_a_blocker(self):
+        # 3,000 psi on a 10,000 ft well takes kill mud past the 12.85 ppg shoe.
+        result = plan_well_kill(sidpp_psi=3000.0, sicp_psi=3300.0)
+        assert result["usable"] is False
+        assert any("MAASP at the kill mud weight" in b for b in result["feasibility_blockers"])
+
+    def test_ordinary_kick_has_no_feasibility_blockers(self):
+        assert plan_well_kill()["feasibility_blockers"] == []
+        assert evaluate_kill_methods()["feasibility_blockers"] == []
+
+
+class TestDetail:
+    def test_evaluate_summary_is_smaller_and_full_keeps_everything(self):
+        summary = evaluate_kill_methods()
+        full = evaluate_kill_methods(detail="full")
+        assert "headline_metrics" not in summary["methods"]["drillers"]
+        assert "headline_metrics" in full["methods"]["drillers"]
+        assert "quick_applicability" in full and "quick_applicability" not in summary
+        assert summary["usable_methods"] == full["usable_methods"]
+
+    def test_scenario_summary_has_the_keys_an_agent_needs(self):
+        summary = simulator_list_scenarios()
+        full = simulator_list_scenarios(detail="full")
+        assert set(summary[0]) == {"key", "name", "objective", "bop", "trajectory", "start", "has_faults"}
+        assert "briefing" in full[0]
+
+    def test_unknown_detail_is_refused(self):
+        with pytest.raises(ToolInputError, match="detail"):
+            evaluate_kill_methods(detail="everything")
+
+
+class TestInstrumentation:
+    def test_dict_results_carry_version_and_commit(self):
+        result = mcp_server.instrumented(plan_well_kill)()
+        assert result["meta"]["tool"] == "plan_well_kill"
+        assert set(result["meta"]) == {"tool", "library_version", "git_sha"}
+
+    def test_every_call_is_logged_including_refusals(self, tmp_path, monkeypatch):
+        import json
+
+        log_file = tmp_path / "calls.jsonl"
+        monkeypatch.setenv("WELLCONTROL_MCP_LOG", str(log_file))
+        mcp_server.instrumented(plan_well_kill)(method_key="drillers")
+        with pytest.raises(ToolInputError):
+            mcp_server.instrumented(plan_well_kill)(sidpp_psi=-5.0)
+        ok, refused = (json.loads(line) for line in log_file.read_text().splitlines())
+        assert ok["tool"] == "plan_well_kill" and ok["ok"] is True and ok["response_chars"] > 0
+        assert ok["args"] == {"method_key": "drillers"}
+        assert refused["ok"] is False and refused["refused"] is True
+        assert any("sidpp_psi" in p for p in refused["problems"])
+        assert refused["duration_ms"] >= 0
+
+
+@pytest.fixture(scope="module")
+def tools():
+    pytest.importorskip("mcp", reason="pip install -e '.[mcp]'")
+    import asyncio
+
+    server = build_mcp_server()
+    return server, {t.name: t.model_dump(by_alias=True, exclude_none=True) for t in asyncio.run(server.list_tools())}
+
+
+class TestAgentFacingSchema:
+    """What a model reads from list_tools: every argument described, every
+    choice an enum, the operating rules in the server instructions."""
+
+    def test_every_argument_has_a_description(self, tools):
+        _, listed = tools
+        for name, tool in listed.items():
+            for arg, schema in tool["inputSchema"].get("properties", {}).items():
+                assert schema.get("description"), f"{name}.{arg} has no description"
+
+    def test_choices_are_enums(self, tools):
+        _, listed = tools
+        props = listed["plan_well_kill"]["inputSchema"]["properties"]
+        assert props["method_key"]["enum"] == [
+            "drillers", "wait_and_weight", "volumetric", "stripping", "lube_and_bleed", "reverse", "bullhead",
+        ]
+        assert props["bop"]["enum"] == ["surface", "subsea"]
+        assert props["trajectory"]["enum"] == ["vertical", "deviated", "horizontal"]
+        scenario = listed["simulator_create_or_step"]["inputSchema"]["properties"]["scenario"]
+        assert "obm_kick" in scenario["enum"]
+
+    def test_ranges_are_advertised(self, tools):
+        _, listed = tools
+        mw = listed["plan_well_kill"]["inputSchema"]["properties"]["mud_weight_ppg"]
+        assert (mw["minimum"], mw["maximum"]) == (6.0, 22.0)
+        assert "not specific gravity" in mw["description"]
+
+    def test_annotations_mark_the_planning_tools_read_only(self, tools):
+        _, listed = tools
+        read_only = {n for n, t in listed.items() if t["annotations"]["readOnlyHint"]}
+        assert read_only == {
+            "evaluate_kill_methods", "plan_well_kill", "plan_stripping_and_snubbing", "simulator_list_scenarios",
+        }
+
+    def test_instructions_carry_the_operating_rules(self, tools):
+        server, _ = tools
+        assert "Do not recompute" in server.instructions
+        assert "well_basis" in server.instructions
+
+    def test_a_call_through_the_server_returns_meta(self, tools):
+        import asyncio
+        import json
+
+        server, _ = tools
+        result = asyncio.run(server.call_tool("plan_well_kill", {"method_key": "drillers"}))
+        payload = json.loads(result.content[0].text)
+        assert payload["meta"]["tool"] == "plan_well_kill"
+        assert payload["well_basis"]["is_your_well"] is False
+
+
+
+class TestOverStdio:
+    """The real transport an agent uses. A refusal must arrive with its list of
+    problems: under mcp 2.x an ordinary exception reaches the model only as
+    "Error executing tool", which is what happened before this was fixed."""
+
+    @staticmethod
+    def _session_calls(calls):
+        pytest.importorskip("mcp", reason="pip install -e '.[mcp]'")
+        import asyncio
+        import os
+        import sys
+
+        from mcp import ClientSession, StdioServerParameters
+        from mcp.client.stdio import stdio_client
+
+        async def run():
+            params = StdioServerParameters(
+                command=sys.executable, args=["-m", "wellcontrol.mcp_server"], env={**os.environ}
+            )
+            async with stdio_client(params) as (read, write):
+                async with ClientSession(read, write) as session:
+                    init = await session.initialize()
+                    results = [await session.call_tool(name, args) for name, args in calls]
+                    return init, results
+
+        return asyncio.run(run())
+
+    def test_refusal_reaches_the_model_with_every_problem(self):
+        import json
+
+        init, (refused, ok) = self._session_calls([
+            ("plan_well_kill", {"sidpp_psi": -5, "mud_weight_ppg": 1.2}),
+            ("plan_well_kill", {"method_key": "drillers"}),
+        ])
+        text = "".join(c.text for c in refused.content)
+        # mcp 1.x names it isError, 2.x is_error.
+        assert (getattr(refused, "is_error", None) or getattr(refused, "isError", None)) is True
+        assert "sidpp_psi must be between 0 and 20000" in text
+        assert "That looks like specific gravity" in text
+        assert json.loads("".join(c.text for c in ok.content))["meta"]["tool"] == "plan_well_kill"
+        assert "Do not recompute" in init.instructions
