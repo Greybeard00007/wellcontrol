@@ -143,8 +143,14 @@ class SimState:
     """Everything that changes as the simulation runs."""
 
     time_s: float = 0.0
+    #: The choke gauge: annulus pressure upstream of the choke, at surface.
     casing_pressure_psi: float = 0.0
     standpipe_pressure_psi: float = 0.0
+    #: Friction in the subsea choke (or kill) line at the current pump rate,
+    #: psi. Zero on a surface stack, with the pump off, or with returns up the
+    #: riser. Forward, it sits between the stack and the choke gauge, so the
+    #: annulus at the stack is ``casing_pressure_psi`` plus this.
+    choke_line_friction_psi: float = 0.0
     #: Cumulative volume pumped into the string, which is what advances the
     #: annulus contents.
     pumped_bbl: float = 0.0
@@ -696,7 +702,7 @@ class Simulator:
         )
         buoyancy = max(0.0, 1.0 - self.well.mud_weight_ppg / 65.5)
         area_in2 = math.pi / 4.0 * self._stripping_pipe.od_in ** 2
-        upward = self.state.casing_pressure_psi * area_in2
+        upward = self._stack_pressure_psi() * area_in2
         return weight_in_air * buoyancy - upward
 
     @property
@@ -811,7 +817,10 @@ class Simulator:
         else:
             self.state.casing_pressure_psi = max(
                 0.0,
-                bottomhole_psi - self._annulus_column().total_hydrostatic - friction,
+                bottomhole_psi
+                - self._annulus_column().total_hydrostatic
+                - friction
+                - self.state.choke_line_friction_psi,
             )
 
     def _advance_reverse(self, volume_bbl: float) -> None:
@@ -937,6 +946,57 @@ class Simulator:
     def _kill_rate_spm(self) -> float:
         return max(1.0, self.well.slow_circulating_rate.spm)
 
+    def _stack_pressure_psi(self) -> float:
+        """Annulus pressure at the stack (top of the annulus column), psi.
+
+        Forward circulating up a subsea choke line, the choke gauge reads this
+        less the line's friction. Everywhere else the two are the same.
+        """
+        if self.flow_path.is_reverse_circulating:
+            return self.state.casing_pressure_psi
+        return self.state.casing_pressure_psi + self.state.choke_line_friction_psi
+
+    def _update_choke_line_friction(self, route, reverse: bool) -> None:
+        """Friction in the subsea choke or kill line at the current pump rate.
+
+        Scaled from the measured value at kill rate by the square of pump
+        speed, like the rest of the system friction. It applies when the mud
+        actually goes through the line: returns up the choke line going
+        forward (through the choke or its bypass), or the pump feeding the
+        annulus down the line in reverse. Not with returns up the riser, and
+        not on a surface stack.
+
+        **The choke gauge absorbs the change, not the well.** At a fixed choke
+        the pressure at the stack is continuous, so when the friction rises
+        as the pump comes up the gauge falls by the same amount. That is why a
+        subsea start-up holds the static kill line gauge at SICP rather than
+        the choke gauge: hold the choke gauge instead and the whole of the
+        friction lands on bottomhole. Where the gauge cannot fall any further
+        it stops at zero, and the rest of the friction is on the well.
+        """
+        state = self.state
+        measured = self.well.effective_choke_line_friction
+        through_line = reverse or (route.open_to_pits and route.through_choke)
+        friction = 0.0
+        if measured > 0 and self.pump.running and through_line:
+            ratio = (self.pump.spm / self._kill_rate_spm) ** 2
+            friction = measured * ratio
+        if not reverse:
+            change = friction - state.choke_line_friction_psi
+            state.casing_pressure_psi = max(0.0, state.casing_pressure_psi - change)
+        state.choke_line_friction_psi = friction
+
+    @property
+    def kill_line_pressure_psi(self) -> float:
+        """What a static (no-flow) kill line gauge reads, psi.
+
+        The kill line carries no flow while returns come up the choke line, so
+        it reads the annulus at the stack without friction: the choke gauge
+        plus the choke line friction. Holding it at SICP while the pump comes
+        up holds bottomhole pressure.
+        """
+        return self._stack_pressure_psi()
+
     def _annular_friction_psi(self) -> float:
         """Annular friction at the current pump speed.
 
@@ -985,15 +1045,19 @@ class Simulator:
             # in and the pump reads higher by it, rather than lower. Small
             # either way -- the library carries system friction on the returns
             # side and treats the annulus as nearly frictionless.
+            # On a subsea stack the pump feeds the annulus down the kill or
+            # choke line, whose friction is lost before the stack: the pump
+            # gauge reads it, the well does not.
             state.casing_pressure_psi = max(
                 0.0,
                 state.bottomhole_pressure_psi
                 - annulus.total_hydrostatic
-                + self._annular_friction_psi(),
+                + self._annular_friction_psi()
+                + state.choke_line_friction_psi,
             )
         else:
             state.bottomhole_pressure_psi = (
-                state.casing_pressure_psi
+                self._stack_pressure_psi()
                 + annulus.total_hydrostatic
                 + self._annular_friction_psi()
             )
@@ -1005,7 +1069,7 @@ class Simulator:
             )
 
         state.shoe_pressure_psi = (
-            annulus.pressure_at(self.shoe_md, state.casing_pressure_psi)
+            annulus.pressure_at(self.shoe_md, self._stack_pressure_psi())
             if self.shoe_md is not None else 0.0
         )
 
@@ -1025,7 +1089,7 @@ class Simulator:
         if gas > 0:
             column = self._annulus_column()
             midpoint = (state.influx_top_md + state.influx_bottom_md) / 2.0
-            gas_pressure = column.pressure_at(midpoint, state.casing_pressure_psi)
+            gas_pressure = column.pressure_at(midpoint, self._stack_pressure_psi())
             capacitance += gas / max(psi_to_psia(gas_pressure), 20.0)
         # Never zero: a perfectly incompressible closed system would divide by
         # zero and is not physical anyway.
@@ -1050,6 +1114,7 @@ class Simulator:
         # The difference is where the returns go, and it changes everything
         # about what the pumped volume does.
         lubricating = self.flow_path.injecting_into_the_annulus and not reverse
+        self._update_choke_line_friction(route, reverse)
 
         # Drilling only makes hole while the pump is actually turning, so the
         # kick arrives after a stretch of circulating rather than after a
@@ -1532,7 +1597,7 @@ class Simulator:
         else:
             column = self._annulus_column()
             midpoint = (state.influx_top_md + state.influx_bottom_md) / 2.0
-            surface = state.casing_pressure_psi
+            surface = self._stack_pressure_psi()
         return max(psi_to_psia(column.pressure_at(midpoint, surface)), 20.0)
 
     def _settle_gas(self) -> None:

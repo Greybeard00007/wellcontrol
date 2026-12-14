@@ -57,6 +57,12 @@ sheet.initial_circulating_pressure_psi   # 1400 psi  (500 + 900)
 sheet.dynamic_casing_pressure_psi        # 314 psi   (664 - 350)
 ```
 
+The simulator works the same way. On the `subsea` scenario the choke panel's
+gauges include `kill_line_psi`, the static kill line reading. Bring the pump up
+holding it at SICP and the choke gauge falls to about 314 psi while bottomhole
+stays put. Hold the choke gauge at SICP instead, the surface-stack habit, and
+bottomhole climbs by most of the 350 psi.
+
 **If only a choke-line SCR was taken**, it already contains the friction. Back it
 out first, and ICP comes out the same:
 

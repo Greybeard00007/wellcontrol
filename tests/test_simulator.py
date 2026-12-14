@@ -687,3 +687,110 @@ class TestOBMGasSolubility:
         assert g["bubble_point_psi"] == 1500
         assert g["gas_dissolved_fraction"] == 1.0
         assert g["obm_breakout"] is False
+
+
+# --------------------------------------------------------------------------
+# Subsea: choke line friction
+# --------------------------------------------------------------------------
+
+SSV = WellConfiguration(BOPLocation.SUBSEA, Trajectory.VERTICAL)
+
+
+def hold(sim: Simulator, reading, target: float, seconds: float,
+         dt: float = 0.1, gain: float = 0.02, damping: float = 0.2) -> None:
+    """Work the choke to hold one gauge on a number, as a driller would.
+
+    The same damped controller as :func:`autopilot_kill`, pointed at whatever
+    gauge the procedure says to hold rather than at bottomhole pressure.
+    """
+    previous_error = target - reading()
+    for _ in range(int(seconds / dt)):
+        error = target - reading()
+        rate = (error - previous_error) / dt
+        previous_error = error
+        sim.choke.command(
+            sim.choke.commanded_position - gain * error - damping * rate
+        )
+        sim.step(dt)
+
+
+class TestSubseaChokeLineFriction:
+    """Returns up a subsea choke line lose friction between the stack and the
+    choke gauge. The rig's answer is to bring the pump up holding the static
+    kill line gauge at SICP, which lets the choke gauge fall by the friction,
+    and then to hold ICP = SIDPP + SCR on the drill pipe."""
+
+    def _started(self, hold_kill_line: bool) -> Simulator:
+        sim = lined_up_to_kill(make(SSV))
+        sicp = sim.well.sicp_psi
+        sim.choke.command(20.0)
+        sim.pump.command(sim.well.slow_circulating_rate.spm)
+        reading = (
+            (lambda: sim.kill_line_pressure_psi) if hold_kill_line
+            else (lambda: sim.state.casing_pressure_psi)
+        )
+        hold(sim, reading, sicp, seconds=120.0)
+        return sim
+
+    def test_no_friction_shut_in(self):
+        sim = lined_up_to_kill(make(SSV))
+        sim.run(5, dt=0.1)
+        assert sim.state.choke_line_friction_psi == 0.0
+        assert sim.kill_line_pressure_psi == pytest.approx(
+            sim.state.casing_pressure_psi
+        )
+
+    def test_no_friction_on_a_surface_stack(self):
+        sim = lined_up_to_kill(make(SV))
+        sim.pump.command(30.0)
+        sim.run(30, dt=0.1)
+        assert sim.state.choke_line_friction_psi == 0.0
+
+    def test_friction_at_kill_rate_is_the_measured_value(self):
+        sim = self._started(hold_kill_line=True)
+        assert sim.state.choke_line_friction_psi == pytest.approx(
+            sim.well.effective_choke_line_friction, rel=0.01
+        )
+
+    def test_holding_the_kill_line_at_sicp_holds_bottomhole(self):
+        sim = self._started(hold_kill_line=True)
+        clf = sim.well.effective_choke_line_friction
+        # The engine carries a small annular friction term the kill sheet
+        # neglects (see _annular_friction_psi); a surface stack held on SICP
+        # carries the same. Nothing more than that is on the well.
+        annular = sim._annular_friction_psi()
+        assert sim.state.bottomhole_pressure_psi == pytest.approx(
+            sim.formation_pressure_psi + annular, abs=25.0
+        )
+        # The choke gauge has come down by the friction: SICP - CLFP.
+        assert sim.state.casing_pressure_psi == pytest.approx(
+            sim.well.sicp_psi - clf, abs=50.0
+        )
+        # And the drill pipe reads ICP = SIDPP + SCR, with no friction off
+        # it (plus the same annular term).
+        assert sim.state.standpipe_pressure_psi == pytest.approx(
+            sim.well.kill_sheet.initial_circulating_pressure_psi + annular, abs=25.0
+        )
+
+    def test_holding_the_choke_gauge_at_sicp_puts_the_friction_on_the_well(self):
+        """The surface-stack habit on a subsea stack."""
+        right = self._started(hold_kill_line=True)
+        wrong = self._started(hold_kill_line=False)
+        clf = wrong.well.effective_choke_line_friction
+        extra = (
+            wrong.state.bottomhole_pressure_psi
+            - right.state.bottomhole_pressure_psi
+        )
+        # Most of the friction lands on bottomhole; a little less than all of
+        # it, because the extra pressure compresses the gas.
+        assert extra == pytest.approx(clf, abs=50.0)
+
+    def test_the_gauges_report_the_kill_line_and_live_friction(self):
+        from wellcontrol.sim import Session
+
+        session = Session.for_scenario("subsea")
+        gauges = session.gauges()
+        assert gauges["is_subsea"] is True
+        assert gauges["choke_line_friction_psi"] > 0
+        assert "choke_line_friction_now_psi" in gauges
+        assert "kill_line_psi" in gauges

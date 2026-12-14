@@ -128,6 +128,8 @@ python -m wellcontrol.mcp_server
 | `simulator_list_scenarios` | Lists all 15 built-in training scenarios (`drillers`, `wait_and_weight`, `find_the_kick`, `volumetric`, `bullhead`, `lube_and_bleed`, `stripping`, `reverse`, `choke_plugs`, `horizontal`, `subsea`, `weak_shoe`, `trapped_gas_subsea`, `snubbing`, `obm_kick`). |
 | `simulator_create_or_step` | Creates or advances a live `Session`, operating the choke, pump, stripping drawworks, and manifold valves, and returns rig gauges, kill sheet, and graded debriefs. |
 
+**Inputs are checked before anything is computed.** A negative SIDPP, a mud weight outside 6–22 ppg (a value like 1.2 gets a hint that it looks like specific gravity), a zero pit gain, a non-finite number, a choke setting outside 0–100%, or an unknown method, scenario or valve name is refused with an error naming each bad argument, so the agent can correct them all in one retry. Readings that are possible but suspicious, such as SICP below SIDPP, are planned but come back in `input_warnings`, together with what the plan assumed instead. One simulator call advances at most an hour of well time, and the server keeps at most 20 simulator sessions, dropping the least recently used.
+
 ## The kill planner
 
 ```bash
