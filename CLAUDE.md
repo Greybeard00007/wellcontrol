@@ -107,6 +107,9 @@ Four invariants the tests enforce across every configuration — an arithmetic e
 - Influx pressure × volume stays constant (Boyle)
 - Drill pipe pressure starts at ICP and reaches FCP when kill mud hits the bit
 - Casing pressure ends near zero on a complete kill
+- Bottomhole pressure equals formation pressure at every step, plus any choke line friction the open choke cannot take off (`test_bottomhole_holds_formation_pressure_plus_friction_excess`)
+
+**Choke line friction (subsea) comes off the casing gauge, never off the drill pipe target.** ICP = SIDPP + SCR through the riser. While the pump comes up, hold the static kill line gauge at SICP, or the choke gauge at SICP − CLFP. A choke-line SCR has the friction backed out first. Whenever the casing pressure the well needs is below CLFP (at start-up if CLFP > SICP, and late in every subsea kill as kill mud fills the annulus) the choke is fully open and the difference lands on bottomhole, the shoe and the drill pipe gauge; `simulate_circulation` solves that excess together with the influx at every step. The library used to subtract CLFP from ICP and FCP, which left the reference subsea well 350 psi underbalanced. Fixed December 2026 on the owner's confirmation.
 
 ### Documented approximations
 

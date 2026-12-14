@@ -108,8 +108,12 @@ class WellConfiguration:
 
         if self.is_subsea:
             notes.append(
-                "Choke line friction acts on the formation. Subtract it from the "
-                "circulating pressure targets, or hold it off with the choke."
+                "Choke line friction acts on the formation. Take it off the "
+                "casing gauge, not the drill pipe target: bring the pump up "
+                "holding the static kill line gauge at SICP (choke gauge at "
+                "SICP - CLFP), then hold ICP = SIDPP + SCR through the riser. "
+                "If CLFP exceeds the casing pressure, the excess lands on the "
+                "well."
             )
             notes.append(
                 "The gauge is at the rig floor; the BOP is at the mudline. "
