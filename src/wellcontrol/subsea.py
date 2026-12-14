@@ -114,22 +114,85 @@ def choke_line_friction_measured(
     return friction
 
 
-def corrected_initial_circulating_pressure(
-    sidpp_psi: float, scr_through_riser_psi: float, choke_line_friction_psi: float
+def scr_through_riser_from_choke_line(
+    scr_through_choke_line_psi: float, choke_line_friction_psi: float
+) -> float:
+    """Riser-equivalent slow circulating rate pressure, psi.
+
+    A reading taken through the choke line already contains the choke line
+    friction. Back it out before building a kill sheet::
+
+        SCR_riser = SCR_choke line - CLFP
+    """
+    scr = scr_through_choke_line_psi - choke_line_friction_psi
+    if scr < 0:
+        raise ValueError(
+            "Choke line friction is larger than the SCR taken through the "
+            "choke line, which is not physical. Check which reading is which."
+        )
+    return scr
+
+
+def choke_line_friction_excess(
+    static_casing_psi: float, choke_line_friction_psi: float
+) -> float:
+    """Choke line friction the choke cannot take off, psi.
+
+    The choke can only reduce casing pressure to zero. Whenever the casing
+    pressure the well needs (``static_casing_psi``, the reading that would hold
+    bottomhole pressure at formation pressure with no friction) is less than
+    CLFP, the choke is fully open and the remainder adds to bottomhole and
+    shoe pressure::
+
+        excess = max(0, CLFP - static casing pressure)
+
+    Near the end of a subsea kill the static casing pressure falls to zero, so
+    the whole of CLFP is on the well.
+    """
+    return max(0.0, choke_line_friction_psi - static_casing_psi)
+
+
+def dynamic_casing_pressure(
+    static_casing_psi: float, choke_line_friction_psi: float
+) -> float:
+    """What the choke gauge reads while circulating up the choke line, psi.
+
+    ``= max(0, static casing pressure - CLFP)``. At start-up the static value
+    is SICP, so this is SICP - CLFP: the same thing as holding the static kill
+    line gauge at SICP.
+    """
+    return max(0.0, static_casing_psi - choke_line_friction_psi)
+
+
+def subsea_initial_circulating_pressure(
+    sidpp_psi: float,
+    scr_through_riser_psi: float,
+    choke_line_friction_psi: float,
+    sicp_psi: float,
 ) -> float:
     """ICP for a subsea kill, psi.
 
-    Circulating up the choke line, its friction already presses on the
-    formation. Holding the normal ICP on top of that would over-pressure the
-    well by the amount of the friction, so the target is reduced::
+    Choke line friction acts on the annulus, so it is taken off the **casing**
+    pressure during start-up (dynamic casing pressure = SICP - CLFP, or hold
+    the static kill line gauge at SICP). It does not come off the drill pipe
+    target, because drill pipe pressure sets bottomhole pressure from the
+    string side, where the choke line does not appear::
 
-        ICP_subsea = SIDPP + SCR - CLF
+        ICP = SIDPP + SCR (through the riser)
 
-    The alternative, used where reducing the drill pipe target is awkward, is
-    to hold the extra pressure off with the choke instead -- but one or the
-    other must be done.
+    If CLFP exceeds SICP the choke cannot take all of it off, and the excess
+    lands on the well and on the drill pipe gauge::
+
+        ICP actual = SIDPP + SCR + (CLFP - SICP)
+
+    With only a choke-line SCR, convert it first with
+    :func:`scr_through_riser_from_choke_line`.
     """
-    return sidpp_psi + scr_through_riser_psi - choke_line_friction_psi
+    return (
+        sidpp_psi
+        + scr_through_riser_psi
+        + choke_line_friction_excess(sicp_psi, choke_line_friction_psi)
+    )
 
 
 # --------------------------------------------------------------------------

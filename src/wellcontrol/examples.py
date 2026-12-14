@@ -265,9 +265,10 @@ def deepwater_horizontal_well() -> tuple[Annulus, Survey]:
 def deepwater_kill_sheet(choke_line_friction_psi: float = 350.0) -> KillSheet:
     """A kick on the deepwater well, with choke line friction applied.
 
-    Set ``choke_line_friction_psi=0`` to see what ignoring it would do: the
-    whole kill would run about 350 psi over-pressured on the formation, for
-    every stroke of a very long circulation.
+    The 900 psi SCR is the reading through the riser; through the choke line
+    the same rate reads 1,250 psi, and the difference is the 350 psi of choke
+    line friction. Friction changes the start-up casing pressure (SICP - CLFP
+    = 314 psi), not ICP, which is SIDPP + SCR = 1,400 psi either way.
     """
     annulus, survey = deepwater_subsea_well()
     return KillSheet(

@@ -29,6 +29,7 @@ from shared import (  # noqa: E402
 from wellcontrol.importers import import_survey, import_tally  # noqa: E402
 from wellcontrol.methods import METHODS, get_method, strip_then_kill  # noqa: E402
 from wellcontrol.plotting import plot_kill, trace_table  # noqa: E402
+from wellcontrol.subsea import scr_through_riser_from_choke_line  # noqa: E402
 from wellcontrol.wellconfig import WellConfiguration  # noqa: E402
 
 inject_industrial_theme()
@@ -137,8 +138,8 @@ with st.sidebar:
                 "Choke line friction at kill rate (psi)",
                 0.0, 3000.0, defaults["clf"], 25.0,
                 help="Measured: SCR through the choke line minus SCR through the "
-                     "riser. Acts on the formation, so it is subtracted from the "
-                     "circulating pressure targets.",
+                     "riser. It acts on the annulus, so it comes off the casing "
+                     "gauge during start-up (SICP - CLFP), not off ICP.",
             )
     else:
         air_gap = water_depth = 0.0
@@ -201,6 +202,14 @@ with st.sidebar:
                               defaults["scr_spm"], 1.0)
     scr_psi = st.number_input("SCR pressure at kill rate (psi)", 0.0, 5000.0,
                               defaults["scr_psi"], 10.0)
+    scr_route = "riser"
+    if config.is_subsea:
+        scr_route = st.radio(
+            "SCR was taken through the", ["riser", "choke line"], horizontal=True,
+            help="A choke-line reading includes the choke line friction. It is "
+                 "backed out before ICP is worked out: SCR(riser) = "
+                 "SCR(choke line) - CLFP.",
+        )
     frac = st.number_input(
         "Fracture gradient at shoe (ppg EMW)", 0.0, 25.0, defaults["frac"], 0.05,
         help="From the leak-off test. Set to 0 if unknown -- the shoe cannot "
@@ -221,6 +230,13 @@ with st.sidebar:
         help="Defaults to whichever theme the app is running in, so the plots "
              "do not sit as a bright slab on a dark page.",
     )
+
+if scr_route == "choke line":
+    try:
+        scr_psi = scr_through_riser_from_choke_line(scr_psi, clf)
+    except ValueError as exc:
+        st.error(f"**Check the SCR and choke line friction:** {exc}")
+        st.stop()
 
 values = dict(
     total_md=total_md, shoe_md=shoe_md, casing_id=casing_id, hole_id=hole_id,

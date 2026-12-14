@@ -176,8 +176,14 @@ class KillSheet:
             varies; some operators use 0, others 0.2-0.5 ppg. Note that this is
             *not* free -- it raises the pressure the shoe sees.
         choke_line_friction_psi: Subsea only. Friction in the choke line at
-            kill rate, which must be subtracted from the ICP the driller holds.
-            See :mod:`wellcontrol.subsea`.
+            kill rate (CLFP). It acts on the annulus, so it comes off the
+            *casing* pressure during start-up (dynamic casing pressure =
+            SICP - CLFP), never off the drill pipe targets. See
+            :mod:`wellcontrol.subsea`.
+
+    ``slow_circulating_rate`` is the reading **taken through the riser**. If
+    only a choke-line reading exists, back the friction out first with
+    :func:`wellcontrol.subsea.scr_through_riser_from_choke_line`.
     """
 
     sidpp_psi: float
@@ -246,20 +252,92 @@ class KillSheet:
         return self.slow_circulating_rate.pressure_psi
 
     @property
+    def dynamic_casing_pressure_psi(self) -> float:
+        """Casing pressure to hold while bringing the pump to kill rate, psi.
+
+        ``= SICP - CLFP`` on a subsea stack, and simply SICP on a surface
+        stack. Equivalent to holding the static kill line gauge at SICP: the
+        kill line carries no flow, so it reads the annulus at the stack without
+        friction. Never negative -- once CLFP exceeds SICP the choke is fully
+        open and the difference lands on the well; see
+        :attr:`startup_choke_line_excess_psi`.
+        """
+        return max(0.0, self.sicp_psi - self.choke_line_friction_psi)
+
+    @property
+    def startup_choke_line_excess_psi(self) -> float:
+        """Choke line friction the choke cannot take off at start-up, psi.
+
+        ``= CLFP - SICP`` when CLFP exceeds SICP, otherwise zero. With the
+        choke fully open the excess adds to bottomhole and shoe pressure, and
+        the drill pipe gauge reads it on top of SIDPP + SCR.
+        """
+        return max(0.0, self.choke_line_friction_psi - self.sicp_psi)
+
+    def startup_instruction(self) -> str:
+        """How to bring the pump to kill rate, in words.
+
+        Surface stack: hold casing pressure at SICP. Subsea stack: hold the
+        static kill line gauge at SICP, which takes the choke gauge down to
+        SICP - CLFP while the pump comes up.
+        """
+        if self.choke_line_friction_psi <= 0:
+            return (
+                f"holding casing pressure constant at {self.sicp_psi:.0f} psi "
+                "(SICP)"
+            )
+        text = (
+            f"holding the static kill line gauge at {self.sicp_psi:.0f} psi "
+            f"(SICP). The choke gauge falls by the {self.choke_line_friction_psi:.0f} "
+            f"psi of choke line friction, to {self.dynamic_casing_pressure_psi:.0f} psi "
+            "(SICP - CLFP)"
+        )
+        if self.startup_choke_line_excess_psi > 0:
+            text += (
+                f". CLFP exceeds SICP, so the choke ends fully open and "
+                f"{self.startup_choke_line_excess_psi:.0f} psi of friction lands "
+                "on the well; slowing the pump reduces it"
+            )
+        return text
+
+    @property
     def initial_circulating_pressure_psi(self) -> float:
-        """ICP, psi. ``= SIDPP + SCR``, less choke line friction if subsea."""
-        return self.sidpp_psi + self.scr_psi - self.choke_line_friction_psi
+        """ICP, psi::
+
+            ICP = SIDPP + SCR (through the riser)
+
+        **Choke line friction is not subtracted.** Holding drill pipe pressure
+        sets bottomhole pressure from the string side, where the choke line
+        does not appear; the friction is taken off the casing gauge instead
+        (:attr:`dynamic_casing_pressure_psi`). The one exception is when CLFP
+        exceeds SICP: the choke is wide open, the excess lands on the well,
+        and the drill pipe reads it::
+
+            ICP actual = SIDPP + SCR + (CLFP - SICP)
+        """
+        return self.sidpp_psi + self.scr_psi + self.startup_choke_line_excess_psi
 
     @property
     def final_circulating_pressure_psi(self) -> float:
-        """FCP, psi. ``= SCR x KMW / OMW``, less choke line friction if subsea.
+        """FCP, psi. ``= SCR x KMW / OMW``, on a surface or a subsea stack.
 
         Scaling friction linearly with density is the standard field
         assumption. It holds well when the circulating system is
         turbulent-dominated, which it usually is at kill rates.
+
+        On a subsea well, whenever the casing pressure the choke needs to hold
+        is below CLFP, the choke is wide open and drill pipe pressure runs
+        above the schedule by the difference. This hand sheet carries the
+        start-up excess (:attr:`startup_choke_line_excess_psi`, zero unless
+        CLFP exceeds SICP) through ICP, the schedule and FCP alike, so its
+        numbers agree with each other. When the excess changes depends on the
+        annulus, so the circulating plans in :mod:`wellcontrol.methods` work
+        it out at every step; use those for the shoe.
         """
-        base = self.scr_psi * self.kill_mud_weight_ppg / self.mud_weight_ppg
-        return base - self.choke_line_friction_psi
+        return (
+            self.scr_psi * self.kill_mud_weight_ppg / self.mud_weight_ppg
+            + self.startup_choke_line_excess_psi
+        )
 
     # -- volumes and strokes -------------------------------------------------
 
@@ -351,7 +429,7 @@ class KillSheet:
             self.formation_pressure_psi
             - hydrostatic
             + friction
-            - self.choke_line_friction_psi
+            + self.startup_choke_line_excess_psi
         )
 
     def schedule_segments(self, min_strokes: float = 5.0) -> list[ScheduleSegment]:
@@ -650,7 +728,9 @@ class KillSheet:
                 omw, bit_tvd - front_tvd
             )
             friction = scr + (fcp_friction - scr) * fraction
-            pressure = pf - hydrostatic + friction - self.choke_line_friction_psi
+            pressure = (
+                pf - hydrostatic + friction + self.startup_choke_line_excess_psi
+            )
 
             out.append(
                 ScheduleStep(
@@ -694,8 +774,8 @@ class KillSheet:
                 name="Circulate to bit",
                 strokes=self.strokes_to_bit,
                 description=(
-                    f"Bring the pump to kill rate holding casing pressure "
-                    f"constant, then follow the drill pipe schedule down from "
+                    f"Bring the pump to kill rate {self.startup_instruction()}, "
+                    f"then follow the drill pipe schedule down from "
                     f"{self.initial_circulating_pressure_psi:.0f} psi to "
                     f"{self.final_circulating_pressure_psi:.0f} psi."
                 ),

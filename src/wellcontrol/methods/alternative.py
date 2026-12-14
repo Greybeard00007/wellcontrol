@@ -158,10 +158,14 @@ class ReverseCirculation(KillMethod):
                 Zone(kill_front_md, hole_md, mud, "original mud"),
             ]
             annulus_column = FluidColumn(annulus_zones, well.survey)
+            # Reversing, the pump feeds the annulus down the subsea kill or
+            # choke line. That line's friction is lost upstream of the stack:
+            # it adds to the pump pressure and never reaches the well, so it
+            # is added here, not subtracted.
             annulus_surface = (
                 annulus_column.surface_pressure_for_bottomhole(formation_pressure)
                 + scr
-                - clf
+                + clf
             )
             shoe = (
                 annulus_column.pressure_at(

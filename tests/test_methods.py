@@ -11,6 +11,8 @@ any well and any method, regardless of the numbers:
 An arithmetic error anywhere in the simulator breaks at least one of these.
 """
 
+from dataclasses import replace
+
 import pytest
 
 from wellcontrol import examples
@@ -310,7 +312,10 @@ class TestApplicability:
 @pytest.mark.parametrize("config", CONFIGS, ids=CONFIG_IDS)
 class TestSimulatorInvariants:
     def _snapshots(self, config):
-        well = examples.well_state(config)
+        return self._snapshots_for(examples.well_state(config))
+
+    @staticmethod
+    def _snapshots_for(well):
         return well, simulate_circulation(
             well,
             use_kill_mud=True,
@@ -362,10 +367,42 @@ class TestSimulatorInvariants:
             midpoint = (
                 snapshot.influx_top_md_ft + snapshot.influx_bottom_md_ft
             ) / 2.0
-            pressure = snapshot.column.pressure_at(midpoint, snapshot.casing_psi)
+            # The choke gauge reads after the choke line; the annulus at the
+            # stack carries the choke line friction on top of it.
+            top = snapshot.casing_psi + well.effective_choke_line_friction
+            pressure = snapshot.column.pressure_at(midpoint, top)
             products.append(psi_to_psia(pressure) * snapshot.influx_volume_bbl)
         assert len(products) > 5
         assert max(products) / min(products) < 1.15
+
+    def test_bottomhole_holds_formation_pressure_plus_friction_excess(self, config):
+        """BHP = Pf at every step, plus any choke line friction the open
+        choke cannot take off. Checks the physics, not a formula."""
+        well, snapshots = self._snapshots(config)
+        clf = well.effective_choke_line_friction
+        for snapshot in snapshots:
+            bhp = snapshot.column.pressure_at(
+                well.hole_md_ft, snapshot.casing_psi + clf
+            )
+            target = well.formation_pressure_psi + snapshot.choke_line_excess_psi
+            if snapshot.casing_psi > 0:
+                assert bhp == pytest.approx(target, abs=1.0)
+            else:
+                # Choke fully open. Rounded-up kill mud can make the column a
+                # little heavier than needed, which only adds margin.
+                assert bhp >= target - 1.0
+
+    def test_drill_pipe_carries_the_same_excess_as_bottomhole(self, config):
+        """Friction the choke cannot take off shows on the drill pipe gauge
+        psi for psi; friction the choke does take off never reaches it."""
+        well, snapshots = self._snapshots(config)
+        reference = replace(well, choke_line_friction_psi=0.0)
+        _, plain = TestSimulatorInvariants._snapshots_for(reference)
+        for with_clf, without in zip(snapshots, plain, strict=True):
+            if with_clf.choke_line_excess_psi == 0.0:
+                assert with_clf.drill_pipe_psi == pytest.approx(
+                    without.drill_pipe_psi, abs=0.5
+                )
 
     def test_kill_mud_reaches_the_bit_and_no_further(self, config):
         well, snapshots = self._snapshots(config)
