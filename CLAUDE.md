@@ -311,6 +311,12 @@ Three things worth knowing:
 
 Seconds off target and barrels of extra influx are time integrals, so the engine accumulates them every timestep; sampling them off the trace would lose excursions that happen between samples. The trace is sampled on an interval — a three-hour kill at `dt=0.1 s` is over a hundred thousand steps.
 
+### Subsea choke line friction in the engine
+
+Returns up a subsea choke line lose `effective_choke_line_friction` (scaled by pump speed squared) between the stack and the choke gauge. `state.casing_pressure_psi` is the **choke gauge**; `_stack_pressure_psi()` is the annulus at the stack, and every column calculation (bottomhole, shoe, gas pressure, capacitance, hookload) starts from that. `kill_line_pressure_psi` is the static kill line gauge, which reads the same.
+
+**When the friction changes, the choke gauge absorbs it, not the well.** At a fixed choke the stack pressure is continuous, so bringing the pump up drops the choke gauge by the friction. Holding the kill line at SICP then holds bottomhole, and holding the choke gauge at SICP puts most of the friction on bottomhole, which `TestSubseaChokeLineFriction` checks both ways. Reverse circulating feeds the annulus down the line, so there the friction is a loss before the stack and reads on the pump side. Before December 2026 the engine had no CLF term at all.
+
 ## The expanding gas must get lighter
 
 **A fixed mass of gas in a bigger volume is lighter.** `hydrostatics.expanded_gas_density` scales density as 1/volume, and every place that builds a fluid column containing an influx must go through it: `methods/circulating.py`, `methods/volumetric.py` (the surface gas cap, which has expanded enormously), and `sim/engine.py`.
