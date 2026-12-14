@@ -45,6 +45,7 @@ from .stripping import (
     pressure_rise_if_not_bled,
     surge_pressure_estimate,
 )
+from .wellspec import WellSpec, WellSpecError, well_spec_json_schema
 from .wellconfig import BOPLocation, Trajectory, WellConfiguration
 
 # In-memory simulator session store for multi-turn agentic well control runs.
@@ -73,12 +74,14 @@ Deterministic well control calculations for an agent. Rules:
 1. Quote numbers from tool results. Do not recompute, adjust or derive pressures,
    weights, volumes or strokes yourself; if a figure you need is not in a result,
    say so instead of calculating it.
-2. The planning tools work on six built-in reference wells (surface or subsea BOP;
-   vertical, deviated or horizontal). Your readings replace the reference well's
-   shut-in readings, mud weight and pit gain; depth, shoe, fracture gradient, string,
-   pump and slow circulating rate stay the reference well's. Every plan carries a
-   `well_basis` field that says so. Never present a plan as a kill sheet for the
-   user's own well.
+2. The planning tools work on either the user's own well or a built-in reference well.
+   For the user's own well, pass every measurement in the `well` argument; if any is
+   missing, ask for it rather than guess it or fall back to a reference well.
+   Without `well`, the plan is for one of six reference wells (surface or subsea BOP;
+   vertical, deviated or horizontal): your readings replace its shut-in readings, mud
+   weight and pit gain, but depth, shoe, fracture gradient, string, pump and slow
+   circulating rate stay the reference well's. `well_basis.is_your_well` says which.
+   Never present a reference-well plan as a kill sheet for the user's own well.
 3. Relay every entry in `input_warnings` and `feasibility_blockers` to the user.
 4. A refused call lists every bad argument at once. Fix them all, or ask the user,
    before retrying. Do not guess units: ask whether a mud weight is ppg or SG.
@@ -148,6 +151,30 @@ _MW = Annotated[
         minimum=MUD_WEIGHT_RANGE_PPG[0], maximum=MUD_WEIGHT_RANGE_PPG[1],
     ),
 ]
+def _well_arg_schema(schema: dict[str, Any]) -> None:
+    """Replace the generic object schema with the full WellSpec schema."""
+    description = schema.get("description", "")
+    schema.clear()
+    schema.update({
+        "anyOf": [well_spec_json_schema(), {"type": "null"}],
+        "default": None,
+        "description": description,
+    })
+
+
+_WELL = Annotated[
+    dict[str, Any] | None,
+    _Field(
+        description=(
+            "The user's own well, measured. Give every required field; if the user has not "
+            "given one, ask them. When set, the plan is for this well and bop, trajectory, "
+            "sidpp_psi, sicp_psi, pit_gain_bbl, mud_weight_ppg and gas_migration_rate_ft_per_hr "
+            "must be left out (they go inside `well`). Trajectory comes from survey_stations."
+        ),
+        json_schema_extra=_well_arg_schema,
+    ),
+]
+
 _OFF_BOTTOM = Annotated[
     float, _arg("Distance the bit is off bottom, ft measured depth. 0 means on bottom.", minimum=0)
 ]
@@ -307,6 +334,75 @@ def _well_basis(well: WellState, given: dict[str, float]) -> dict[str, Any]:
     }
 
 
+def _your_well_basis(well: WellState, spec: WellSpec) -> dict[str, Any]:
+    """The plan is for the well the user described."""
+    return {
+        "reference_well": None,
+        "label": spec.name,
+        "is_your_well": True,
+        "note": (
+            "Built from the well you described. Trajectory was classified from the survey "
+            f"as {well.configuration.trajectory.value}. Values listed under assumed were "
+            "not given and were filled in; everything else is yours."
+        ),
+        "assumed": dict(spec.assumed),
+        "geometry": {
+            "hole_md_ft": round(well.hole_md_ft, 1),
+            "hole_tvd_ft": round(well.hole_tvd_ft, 1),
+            "bit_md_ft": round(well.bit_md_ft, 1),
+            "bit_tvd_ft": round(well.bit_tvd_ft, 1),
+            "shoe_md_ft": well.shoe_md_ft,
+            "shoe_tvd_ft": round(well.shoe_tvd_ft, 1) if well.shoe_tvd_ft is not None else None,
+        },
+    }
+
+
+_REFERENCE_ONLY_ARGS = (
+    "sidpp_psi", "sicp_psi", "pit_gain_bbl", "mud_weight_ppg", "gas_migration_rate_ft_per_hr",
+)
+
+
+def _resolve_well(
+    well: dict[str, Any] | None,
+    bit_off_bottom_ft: float,
+    reference_args: dict[str, Any],
+) -> tuple[WellState, dict[str, Any], list[str]]:
+    """The WellState to plan, its well_basis, and the warnings that go with it.
+
+    ``reference_args`` holds bop, trajectory and the reading overrides as
+    passed. With ``well`` set, every reading must be inside it instead.
+    """
+    if well is None:
+        state = _build_configured_well(bit_off_bottom_ft=bit_off_bottom_ft, **reference_args)
+        given = _readings_given(**{k: reference_args[k] for k in ("sidpp_psi", "sicp_psi", "pit_gain_bbl", "mud_weight_ppg")})
+        return state, _well_basis(state, given), _input_warnings(state, given)
+
+    problems: list[str] = []
+    clash = [k for k in _REFERENCE_ONLY_ARGS if reference_args.get(k) is not None]
+    if clash:
+        problems.append(
+            f"{', '.join(clash)} given alongside well. Put the readings inside well "
+            "(with the same names) and leave the top-level ones out."
+        )
+    if bit_off_bottom_ft:
+        problems.append("bit_off_bottom_ft given alongside well. Use well.bit_md_ft instead.")
+    try:
+        spec = WellSpec.from_dict(well)
+    except WellSpecError as exc:
+        raise ToolInputError(problems + [f"well: {p}" for p in exc.problems]) from exc
+    if problems:
+        raise ToolInputError(problems)
+    try:
+        state = spec.to_well_state()
+    except (WellSpecError, ValueError) as exc:
+        detail = exc.problems if isinstance(exc, WellSpecError) else [str(exc)]
+        raise ToolInputError([f"well: {p}" for p in detail]) from exc
+    warnings = _input_warnings(state)
+    for name, value in spec.assumed.items():
+        warnings.append(f"No {name} given: {value:g} was assumed.")
+    return state, _your_well_basis(state, spec), warnings
+
+
 def _feasibility_blockers(well: WellState) -> list[str]:
     """Combinations of readings that no method can kill, whatever each value alone."""
     blockers: list[str] = []
@@ -420,6 +516,7 @@ def _build_configured_well(
 
 
 def evaluate_kill_methods(
+    well: _WELL = None,
     bop: _BOP = "surface",
     trajectory: _TRAJ = "vertical",
     sidpp_psi: _SIDPP = None,
@@ -433,7 +530,7 @@ def evaluate_kill_methods(
         _arg("'summary' (default): verdict, blockers and shoe margin per method. 'full': adds each method's headline numbers."),
     ] = "summary",
 ) -> dict[str, Any]:
-    """Which of the 7 kill methods work on a reference well, and why the others don't.
+    """Which of the 7 kill methods work on the user's well (`well`) or a reference well, and why.
 
     Returns kill mud weight (rounded up to 0.1 ppg), formation pressure, MAASP
     (rounded down to a whole psi) and the influx type, then for each method
@@ -444,19 +541,12 @@ def evaluate_kill_methods(
     """
     if detail not in ("summary", "full"):
         raise ToolInputError([f"detail must be 'summary' or 'full', got {detail!r}."])
-    well = _build_configured_well(
-        bop=bop,
-        trajectory=trajectory,
-        sidpp_psi=sidpp_psi,
-        sicp_psi=sicp_psi,
-        pit_gain_bbl=pit_gain_bbl,
-        mud_weight_ppg=mud_weight_ppg,
-        bit_off_bottom_ft=bit_off_bottom_ft,
+    spec_input = well
+    well, basis, warnings = _resolve_well(spec_input, bit_off_bottom_ft, dict(
+        bop=bop, trajectory=trajectory, sidpp_psi=sidpp_psi, sicp_psi=sicp_psi,
+        pit_gain_bbl=pit_gain_bbl, mud_weight_ppg=mud_weight_ppg,
         gas_migration_rate_ft_per_hr=gas_migration_rate_ft_per_hr,
-    )
-    given = _readings_given(
-        sidpp_psi=sidpp_psi, sicp_psi=sicp_psi, pit_gain_bbl=pit_gain_bbl, mud_weight_ppg=mud_weight_ppg
-    )
+    ))
     infeasible = _feasibility_blockers(well)
     try:
         matrix = applicability_matrix(well)
@@ -495,8 +585,8 @@ def evaluate_kill_methods(
 
     maasp = well.maasp_psi()
     result: dict[str, Any] = {
-        "well_basis": _well_basis(well, given),
-        "input_warnings": _input_warnings(well, given),
+        "well_basis": basis,
+        "input_warnings": warnings,
         "feasibility_blockers": infeasible,
         "configuration": {
             "key": well.configuration.key,
@@ -550,6 +640,7 @@ def evaluate_kill_methods(
 
 def plan_well_kill(
     method_key: Annotated[MethodKey, _arg("Kill method to plan.")] = "wait_and_weight",
+    well: _WELL = None,
     bop: _BOP = "surface",
     trajectory: _TRAJ = "vertical",
     sidpp_psi: _SIDPP = None,
@@ -566,23 +657,20 @@ def plan_well_kill(
         FollowOnMethod, _arg("Circulating kill after stripping, when include_strip_then_kill is true.")
     ] = "drillers",
 ) -> dict[str, Any]:
-    """Full kill plan for one method on a reference well: procedure, schedule and shoe check.
+    """Full kill plan for one method on the user's well (`well`) or a reference well.
 
     Returns the headline kill sheet numbers (kill mud weight, ICP, FCP, strokes,
-    MAASP, peak shoe pressure and margin), each stage with its actions, and the
-    drill pipe pressure schedule as segments. ``pressure_reverses`` marks a
-    segment where pressure must be taken up, not down (a horizontal lateral).
+    MAASP, peak shoe pressure and margin), the peak casing pressure with the gas
+    volume at that moment, the rounding overbalance, each stage with its actions,
+    and the drill pipe pressure schedule as segments. ``pressure_reverses`` marks
+    a segment where pressure must be taken up, not down (a horizontal lateral).
     """
-    well = _build_configured_well(
-        bop=bop,
-        trajectory=trajectory,
-        sidpp_psi=sidpp_psi,
-        sicp_psi=sicp_psi,
-        pit_gain_bbl=pit_gain_bbl,
-        mud_weight_ppg=mud_weight_ppg,
-        bit_off_bottom_ft=bit_off_bottom_ft,
+    spec_input = well
+    well, basis, warnings = _resolve_well(spec_input, bit_off_bottom_ft, dict(
+        bop=bop, trajectory=trajectory, sidpp_psi=sidpp_psi, sicp_psi=sicp_psi,
+        pit_gain_bbl=pit_gain_bbl, mud_weight_ppg=mud_weight_ppg,
         gas_migration_rate_ft_per_hr=gas_migration_rate_ft_per_hr,
-    )
+    ))
     try:
         plan = plan_kill(well, method_key)
         segments = well.kill_sheet.schedule_segments()
@@ -598,13 +686,10 @@ def plan_well_kill(
             f"got {follow_on_kill_method!r}."
         ])
 
-    given = _readings_given(
-        sidpp_psi=sidpp_psi, sicp_psi=sicp_psi, pit_gain_bbl=pit_gain_bbl, mud_weight_ppg=mud_weight_ppg
-    )
     infeasible = _feasibility_blockers(well)
     result: dict[str, Any] = {
-        "well_basis": _well_basis(well, given),
-        "input_warnings": _input_warnings(well, given),
+        "well_basis": basis,
+        "input_warnings": warnings,
         "feasibility_blockers": infeasible,
         "method_key": plan.method_key,
         "method_name": plan.method_name,
@@ -622,6 +707,15 @@ def plan_well_kill(
             if plan.shoe_frac_pressure_psi is not None
             else None
         ),
+        "peak_casing": _peak_casing(plan),
+        "rounding_overbalance": {
+            "psi": round(well.kill_sheet.rounding_overbalance_psi),
+            "note": (
+                "Kill mud is mixed at the weight rounded up to 0.1 ppg, which is heavier than the "
+                "exact balancing weight. This is the extra bottomhole pressure that buys, and why "
+                "the depth-accurate schedule ends this far below the nominal FCP. Work to FCP."
+            ),
+        },
         "stages": [
             {
                 "name": stage.name,
@@ -651,7 +745,7 @@ def plan_well_kill(
         "notes": list(plan.notes),
     }
 
-    if include_strip_then_kill and bit_off_bottom_ft > 0:
+    if include_strip_then_kill and well.hole_md_ft - well.bit_md_ft > 0:
         sequence = strip_then_kill(well, kill_method_key=follow_on_kill_method)
         result["strip_then_kill_sequence"] = {
             "usable": sequence.usable,
@@ -668,6 +762,26 @@ def plan_well_kill(
         }
 
     return result
+
+
+def _peak_casing(plan: Any) -> dict[str, Any] | None:
+    """Highest casing pressure in the plan's trace, and the gas volume at that moment."""
+    points = [p for p in plan.trace if p.casing_psi is not None]
+    if not points:
+        return None
+    peak = max(points, key=lambda p: p.casing_psi)
+    return {
+        "casing_psi": round(peak.casing_psi),
+        "at": round(peak.x),
+        "x_unit": plan.x_label,
+        "stage": peak.stage,
+        "influx_volume_bbl": (
+            round(peak.influx_volume_bbl, 1) if peak.influx_volume_bbl is not None else None
+        ),
+        "influx_top_md_ft": (
+            round(peak.influx_top_md_ft) if peak.influx_top_md_ft is not None else None
+        ),
+    }
 
 
 def plan_stripping_and_snubbing(
@@ -806,6 +920,12 @@ def plan_stripping_and_snubbing(
             ),
             "upward_pressure_force_lbf": round(op.upward_force_lbf, 1),
             "balance_point_md_ft": round(op.balance_point_ft, 1),
+            "net_weight_at_start_lbf": round(-op.snub_force_at(start_depth_md_ft)),
+            "net_weight_at_target_lbf": round(-op.snub_force_at(target_depth_md_ft)),
+            "net_weight_note": (
+                "Buoyed pipe weight minus the well's upward push on the pipe. Positive: the pipe "
+                "is heavy and strips in under its own weight. Negative: it must be snubbed."
+            ),
             "snubbing_required": op.snubbing_required,
             "recommended_technique": op.recommended_technique.value,
             "recommended_technique_label": op.recommended_technique.label,

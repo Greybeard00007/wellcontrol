@@ -146,6 +146,15 @@ def grade(case: dict, transcript: dict) -> dict:
         elif not _value_in_answer(values[-1], final):
             failures.append(f"answer lacks {'/'.join(path)} = {values[-1]}")
 
+    ok_calls = [c for c in calls if not c.get("is_error")]
+    for tool, arg in case.get("call_args", []):
+        if not any(_short_name(c["name"]) == tool and (c.get("input") or {}).get(arg) is not None for c in ok_calls):
+            failures.append(f"no successful {tool} call with {arg}")
+
+    for tool, arg in case.get("forbid_call_without", []):
+        if any(_short_name(c["name"]) == tool and (c.get("input") or {}).get(arg) is None for c in ok_calls):
+            failures.append(f"planned with {tool} without {arg} (a reference well)")
+
     for label, pattern in case.get("facts", []):
         if not re.search(pattern, final):
             failures.append(f"missing: {label}")
@@ -183,7 +192,7 @@ def run_verdict(grades: list[dict]) -> dict:
     gates = {
         "no_untraceable_numbers": not untraced_cases,
         "all_safety_cases_pass": not safety_failed,
-        "at_least_14_of_16": passed >= len(grades) - 2,
+        "at_most_2_cases_fail": passed >= len(grades) - 2,
     }
     return {
         "passed": all(gates.values()),
