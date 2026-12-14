@@ -555,9 +555,15 @@ class Session:
             # Which BOP panel to draw. A subsea stack is monitored from a
             # screen; a surface stack is operated from a red remote panel.
             "is_subsea": self.simulator.well.configuration.is_subsea,
+            # Measured at kill rate (the kill sheet figure).
             "choke_line_friction_psi": round(
                 self.simulator.well.effective_choke_line_friction
             ),
+            # At the current pump rate, and what a static kill line gauge
+            # reads: the annulus at the stack, which a subsea start-up holds
+            # at SICP while the choke gauge falls by the friction.
+            "choke_line_friction_now_psi": round(state.choke_line_friction_psi),
+            "kill_line_psi": round(self.simulator.kill_line_pressure_psi),
             "strip_rate_ft_per_min": self.simulator.strip_rate_ft_per_min,
             "bit_md_ft": round(state.bit_md_ft),
             "pipe_moved_ft": round(state.pipe_moved_ft, 1),
