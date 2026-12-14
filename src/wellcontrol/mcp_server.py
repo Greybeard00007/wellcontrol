@@ -636,7 +636,7 @@ def plan_stripping_and_snubbing(
 
 
 def simulator_list_scenarios() -> list[dict[str, Any]]:
-    """List all 10 built-in well control simulator scenarios and training objectives."""
+    """List the built-in well control simulator scenarios and their training objectives."""
     return [scenario.summary() for scenario in SCENARIOS]
 
 
