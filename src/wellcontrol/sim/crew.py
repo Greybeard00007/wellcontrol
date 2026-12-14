@@ -1,7 +1,6 @@
 """Crew Resource Management (CRM) & collaborative multi-user well control.
 
-Enables multi-student team training conforming to IADC WellSharp and IWCF
-standards. A session's well can be flown collaboratively by multiple crew
+Enables multi-student team training. A session's well can be flown collaboratively by multiple crew
 members with distinct rig roles:
 
 * **Driller**: Controls mud pumps (SPM), drawworks (pipe movement/stripping),
@@ -56,7 +55,7 @@ class CrewRole(str, Enum):
         return colors.get(self, "#64748b")
 
 
-#: Standard rig-floor callouts per IADC / IWCF protocol
+#: Standard rig-floor callouts in common rig practice
 STANDARD_CALLOUTS = [
     {
         "code": "SPACE_OUT",

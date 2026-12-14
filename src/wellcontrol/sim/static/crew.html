@@ -206,7 +206,7 @@
   .role-card-title { font-weight: 800; font-size: 13px; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; }
   .role-card-desc { font-size: 11px; color: var(--dim); line-height: 1.35; }
 
-  /* Two-Handed API 53 Master Interlock */
+  /* Two-Handed Master Interlock */
   .master-interlock-station {
     display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
     background: #0b0f14; border: 2px solid #334155; border-radius: 6px; padding: 10px 14px;
@@ -257,7 +257,7 @@
     pointer-events: none;
   }
 
-  /* 3-Position Lever Assembly */
+  /* Choke 3-Position Lever Assembly */
   .rcp-lever-assembly {
     display: flex; align-items: center; justify-content: space-between;
     background: #090d13; border: 2px solid #334155; border-radius: 24px;
@@ -439,7 +439,7 @@
     <!-- CHOKE OPERATOR PANEL -->
     <div class="card" id="panel-choke">
       <div class="card-title" style="color:var(--choke)">
-        <span>🎛️ Choke Operator & Console</span>
+        <span>🎛️ Choke Operator & Choke Console</span>
         <span class="pill" id="lock-choke-tag">Active Station</span>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
@@ -489,12 +489,12 @@
         <span class="pill" id="lock-toolpusher-tag">Active Station</span>
       </div>
 
-      <!-- TWO-HANDED API 53 MASTER INTERLOCK -->
+      <!-- TWO-HANDED MASTER INTERLOCK -->
       <div class="master-interlock-station" id="crew-master-interlock-station">
         <div style="display:flex;align-items:center;gap:10px">
           <span class="interlock-lamp" id="lamp-master-interlock-crew"></span>
           <div>
-            <div style="font-size:11px;font-weight:800;color:#fff;letter-spacing:0.06em">API 53 2-HANDED INTERLOCK</div>
+            <div style="font-size:11px;font-weight:800;color:#fff;letter-spacing:0.06em">2-HANDED INTERLOCK</div>
             <div style="font-size:10px;color:var(--dim)" id="txt-crew-interlock-sub">Depress [MASTER VALVE] or hold SPACEBAR to operate preventers</div>
           </div>
         </div>
@@ -1015,7 +1015,7 @@ document.getElementById("choke-slider").onchange = (e) => {
   sendAction("choke", {percent: Number(e.target.value)});
 };
 
-// Master Interlock & Guard State (API 53 / 16D)
+// Master Interlock & Guard State 
 let bopMasterEngaged = false;
 let bopGuardOpen = { blind: false };
 
@@ -1180,7 +1180,7 @@ document.querySelectorAll("button[data-act]").forEach(b => {
           station.classList.add("lockout");
           setTimeout(() => station.classList.remove("lockout"), 600);
         }
-        alert("API 53 TWO-HANDED INTERLOCK REQUIRED: Depress & hold [MASTER VALVE] button or hold SPACEBAR while operating any BOP element.");
+        alert("TWO-HANDED INTERLOCK REQUIRED: Depress & hold [MASTER VALVE] button or hold SPACEBAR while operating any BOP element.");
         return;
       }
       if (b.dataset.name === "blind_rams" && !bopGuardOpen.blind) {

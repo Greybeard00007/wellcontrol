@@ -1,6 +1,8 @@
-"""AI-Powered Assessment & Intelligent Coaching Engine.
+"""Rule-based debrief scoring and coaching feedback.
 
-Provides automated IADC / IWCF Level 3/4 supervisor-standard assessment,
+No language model is involved: every score, deduction and comment below comes
+from fixed rules applied to the session's metrics and event log. Not an IADC
+or IWCF assessment and not a qualification. Provides automated scoring,
 qualitative evaluation of student decision-making narrative, technique analysis
 (choke smoothness, lag time awareness, gas expansion anticipation), point
 deductions, and actionable timestamped instructor coaching feedback.
@@ -104,7 +106,7 @@ class AICoachReport:
 
 
 def evaluate_student_session(session: "Session") -> AICoachReport:
-    """Analyze a student session and produce a comprehensive AI coaching evaluation."""
+    """Analyze a student session and produce a rule-based coaching evaluation."""
     sim = session.simulator
     state = sim.state
     standard_assessment = assess(sim, session.scenario.standard if session.scenario else None)
@@ -264,19 +266,19 @@ def evaluate_student_session(session: "Session") -> AICoachReport:
     if has_fracture:
         total_score = min(total_score, 45)
         letter = "FAIL"
-        iwcf_status = "NOT QUALIFIED — FORMATION INTEGRITY BREACH"
+        iwcf_status = "FAIL — FORMATION INTEGRITY BREACH"
         verdict = "UNSUCCESSFUL (CRITICAL FAILURE)"
     elif total_score >= 90:
         letter = "A+" if total_score >= 95 else "A"
-        iwcf_status = "LEVEL 4 SUPERVISOR CERTIFIED (DISTINCTION)"
+        iwcf_status = "DISTINCTION"
         verdict = "PASSED WITH EXCELLENCE"
     elif total_score >= 80:
         letter = "B"
-        iwcf_status = "LEVEL 4 SUPERVISOR PASS"
+        iwcf_status = "PASS"
         verdict = "PASSED"
     elif total_score >= 70:
         letter = "C"
-        iwcf_status = "LEVEL 3 OPERATOR PASS"
+        iwcf_status = "MARGINAL PASS"
         verdict = "MARGINAL PASS"
     elif total_score >= 60:
         letter = "D"
@@ -284,7 +286,7 @@ def evaluate_student_session(session: "Session") -> AICoachReport:
         verdict = "BELOW STANDARD"
     else:
         letter = "FAIL"
-        iwcf_status = "NOT QUALIFIED"
+        iwcf_status = "FAIL"
         verdict = "FAILED"
 
     # Executive Summary synthesis

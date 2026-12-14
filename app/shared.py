@@ -107,16 +107,16 @@ def detect_theme() -> str:
 
 
 def inject_industrial_theme() -> None:
-    """Inject the & Heavy Industrial rig console theme into Streamlit."""
+    """Inject the Driller's Chair & Heavy Industrial rig console theme into Streamlit."""
     st.markdown(
         """
         <style>
-        /* & Heavy Industrial Rig Console Theme (Images 1 - 4) */
+        /* Driller's Chair & Heavy Industrial Rig Console Theme */
         .stApp {
             background: radial-gradient(circle at 50% 10%, #151c24 0%, #090c10 100%);
             color: #f1f5f9;
         }
-        /* Metal panel card styling in authentic brushed stainless steel */
+        /* Metal panel card styling in brushed stainless steel */
         div[data-testid="stVerticalBlockBorderWrapper"] {
             background: 
                 repeating-linear-gradient(90deg, rgba(255,255,255,0.08) 0px, rgba(255,255,255,0.08) 1px, transparent 1px, transparent 3px),

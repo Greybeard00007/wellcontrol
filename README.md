@@ -5,8 +5,8 @@ Deterministic well control & CWI (Completion and Well Intervention) physics engi
 Four parts that reference each other:
 
 - **`src/wellcontrol/`** — a tested, zero-dependency Python calculation library (`dependencies = []`) covering hydrostatics, directional surveys, rheology, kick analysis, 7 kill methods, CWI stripping/snubbing, subsea choke line friction, HPHT, and MPD.
-- **`src/wellcontrol/sim/`** — a real-time forward dynamic well control simulator and 7-screen rig instrument console (`Driller's Console`, `Choke Panel`, `BOP Remote Panel`, `Standpipe & Choke/Kill Manifolds`, `Wellbore Schematic`, `Latched Kill Sheet`, and `Graded Debrief`) served over FastAPI.
-- **`src/wellcontrol/mcp_server.py`** — a built-in **Model Context Protocol (MCP) Server** exposing deterministic well control planning, CWI stripping/snubbing physics, and live simulator control to LLM agents so AI workflows never hallucinate safety-critical pressure math.
+- **`src/wellcontrol/sim/`** — a real-time forward dynamic well control simulator with a 10-screen rig console, an instructor station and a crew mode, served over FastAPI.
+- **`src/wellcontrol/mcp_server.py`** — a built-in **Model Context Protocol (MCP) Server** exposing deterministic well control planning, CWI stripping/snubbing physics, and live simulator control to LLM agents, so an agent gets its pressures from tested code instead of working them out itself.
 - **`app/` & `content/`** — a Streamlit kill planner and 13-chapter engineering textbook with worked examples verified against the solver.
 
 ```mermaid
@@ -20,8 +20,8 @@ flowchart LR
 
     subgraph Sim["Forward Dynamic Simulator (wellcontrol.sim)"]
         Engine["Transient Volume Balance & Boyle Gas Engine"]
-        Flow["21-Node Rig FlowPath, BOP & Accumulator"]
-        Panel["7-Screen Rig Instrument Console (FastAPI)"]
+        Flow["20-Node Rig FlowPath, BOP & Accumulator"]
+        Panel["10-Screen Rig Console (FastAPI)"]
     end
 
     subgraph AI["Agentic AI Layer (wellcontrol.mcp_server)"]
@@ -58,7 +58,7 @@ pytest
 
 - `[dev]` alone gives the core library and test suite with no third-party dependencies.
 - `[app]` adds `matplotlib`, `streamlit`, `pandas`, and `openpyxl` for the kill planner.
-- `[sim]` adds `fastapi`, `uvicorn`, and `httpx` for the 7-screen real-time choke simulator.
+- `[sim]` adds `fastapi`, `uvicorn`, and `httpx` for the real-time simulator.
 - `[mcp]` adds `mcp` for the Model Context Protocol agent server.
 
 ## Real-Time Choke & BOP Simulator (`wellcontrol.sim`)
@@ -69,16 +69,16 @@ While the kill planner is an *inverse* solver ("what drill pipe pressure should 
 uvicorn wellcontrol.sim.api:app --reload --port 8000
 ```
 
-Open `http://127.0.0.1:8000` (or double-click **`Launch Simulator.bat`** on Windows) to operate the 10-screen self-contained industrial cyber-rig workstation:
+Open `http://127.0.0.1:8000` (or double-click **`Launch Simulator.bat`** on Windows) to operate the rig console. It is one self-contained page with no external CDNs, and it has 10 screens:
 
 1. **Driller's Console (`driller`)** — Standpipe pressure, SPM, pit gain, differential flow, hookload (buoyed string weight minus wellhead ejection force), bit depth, pipe moved, displacement, and stripping controls.
-2. **Remote Choke Panel (`choke`)** — Authentic physical console face carrying four dials (Drill Pipe PSI, Casing PSI, Pump Strokes, Choke Position %) with valve travel lag, pump ramp rates, downhole pressure strip charts, and procedural audio.
+2. **Remote Choke Panel (`choke`)** — Physical remote choke console face carrying four dials (Drill Pipe PSI, Casing PSI, Pump Strokes, Choke Position %) with valve travel lag, pump ramp rates, downhole pressure strip charts, and procedural audio.
 3. **EDR Trend Workstation (`edr`)** — Electronic Drilling Recorder with customizable trend pens (SPP, SICP, SPM, Pit Gain, $\Delta\text{Flow}$, Hookload, Trip Tank, Choke %, BHP, Shoe Pressure), Split-Track vs. Multi-Pen Overlay modes, 1m–Full Run zoom, interactive crosshair scrub, and CSV export.
-4. **BOP Control Console (`bop`)** — Immediate, race-free dual-mode blowout preventer interface:
-   - **Surface Remote Control Console (API 16D)**: Heavy steel red cabinet, 4 chrome pressure gauges (Accumulator 3,000 psi, Manifold 1,500 psi, Annular Reg 1,000 psi, Air Supply 120 psi), reservoir sight glass, triplex electric & air backup charge pumps, 4-way rotary levers with status lamps, hazard safety guard on shear rams, choke/kill HCR wing modules, and a 12-bottle nitrogen accumulator bank.
-   - **Subsea Electro-Hydraulic MUX Monitoring System (API 16D / 53)**: Dual MUX control pods (Blue / Yellow), subsea telemetry readbacks (PT-1 mudline, PT-2 choke conduit), stack elevation with flex joint, LMRP collet connector, annulars, shear/pipe rams, wellhead connector, mudline seabed (5,280 ft), and guarded EDS disconnect.
-5. **Standpipe & Choke/Kill Manifolds (`manifolds`)** — Rigorous API Spec 16C piping mimics with digital Tap 1 / Tap 2 pressure gauges, triplex mud pumps MP1 & MP2, mud-gas separator (poor boy degasser) lines, emergency bypass, and scrollable all-valves lineup panel.
-6. **Mud Pits & Calibrated Trip Tank (`pits`)** — Full API Spec 13C / IADC PVT workstation featuring live active mud volume (bbl), pit gain/loss with auto-alarming, differential flow (bpm), 50-bbl calibrated trip tank with 0.5-bbl graduations and float indicator, venturi mixing hopper for mud weight adjustment, and an 8-column Stand-by-Stand tripping sheet with auto-logging and swabbing diagnostics.
+4. **BOP Control Console (`bop`)** — Dual-mode blowout preventer interface:
+   - **Surface Remote Control Console**: Heavy steel red cabinet, 4 chrome pressure gauges (Accumulator 3,000 psi, Manifold 1,500 psi, Annular Reg 1,000 psi, Air Supply 120 psi), reservoir sight glass, triplex electric & air backup charge pumps, 4-way rotary levers with status lamps, hazard safety guard on shear rams, choke/kill HCR wing modules, and a 12-bottle nitrogen accumulator bank.
+   - **Subsea Electro-Hydraulic MUX Monitoring System**: Dual MUX control pods (Blue / Yellow), subsea telemetry readbacks (PT-1 mudline, PT-2 choke conduit), stack elevation with flex joint, LMRP collet connector, annulars, shear/pipe rams, wellhead connector, mudline seabed (5,280 ft), and guarded EDS disconnect.
+5. **Standpipe & Choke/Kill Manifolds (`manifolds`)** — Piping mimics with digital Tap 1 / Tap 2 pressure gauges, triplex mud pumps MP1 & MP2, mud-gas separator (poor boy degasser) lines, emergency bypass, and scrollable all-valves lineup panel.
+6. **Mud Pits & Calibrated Trip Tank (`pits`)** — PVT workstation featuring live active mud volume (bbl), pit gain/loss with auto-alarming, differential flow (bpm), 50-bbl calibrated trip tank with 0.5-bbl graduations and float indicator, venturi mixing hopper for mud weight adjustment, and an 8-column Stand-by-Stand tripping sheet with auto-logging and swabbing diagnostics.
 7. **Wellbore & Stratigraphy Architecture (`well`)** — Complete CAD cross-sectional engineering display:
    - **Always-Visible Physical Well**: Casing string (9-5/8" 47#), guide shoe at shoe depth, stippled cement sheath, open hole gauge, and 4-tier geological rock stratigraphy (Tertiary Sand, Marine Shale, Tight Carbonate, Payzone Sandstone Reservoir) with pore pressure gradient callouts.
    - **Drill String & Tri-Cone Bit**: Machined satin chrome-steel drill pipe, hollow inner bore displaying downward circulating mud streams, tool joints every 2,000', heavy drill collars (bottom 15% BHA), and a rotary bit with golden cutter cones and high-velocity fluid nozzles spraying into bottomhole.
@@ -86,17 +86,19 @@ Open `http://127.0.0.1:8000` (or double-click **`Launch Simulator.bat`** on Wind
    - **Multiphase Gas Influx**: Aerodynamic Taylor bubble with curved nose, expansion gradient, rising aerated bubbles, amber glow aura, and real-time leader line badge.
    - **Live Downhole HUD**: Real-time readouts for BHP vs. Formation Pore Pressure, Casing Shoe Integrity vs. MAASP, Annular and DP Hydrostatic heads, Influx Gain & Height, and a full 6-column annular fluid column table.
 8. **Kill Sheet (`sheet`)** — Built from the student's own latched shut-in readings (`SIDPP`, `SICP`, `pit gain`) with live step-down schedule.
-9. **Post-Run Debrief (`debrief`)** — Automated grading (`excellent`, `pass`, `marginal`, `fail`) against scenario limits, AI coaching deductions, and 1-click export of certified kill plots with metadata title block.
+9. **Post-Run Debrief (`debrief`)** — Automated grading (`excellent`, `pass`, `marginal`, `fail`) against scenario limits, rule-based deductions, and 1-click export of the kill plot with a title block.
 10. **Guide & Operations Coach (`guide`)** — Live step-by-step well control procedural checklist, diagnosis engine, and operational rules of thumb.
-11. **Authentic Brushed Stainless Steel & Industrial Metal Finish** — Replicating physical oilfield choke panels and offshore consoles: fine directional micro-groove striations (`--steel-grain`), anisotropic specular multi-stop sheens (`--metal-plate`), 3D CNC-milled beveled chamfers, corner allen socket-cap screws, concentric dual-metal brass & chrome dial bezels, tubular chrome grab handles, and high-contrast stamped enamel placards.
-12. **AI Intelligent Coach & Scoring** — Automated IADC/IWCF scoring (0–100, letter grade, category breakdowns, point deductions with physical justifications, strengths, and chronological timeline).
-13. **Instructor Master Station (`/teacher`)** — Live multi-student grid dashboard, remote master freeze / whiteboard mode with live multiphase fluid column rendering, dynamic fault injection (pump failure, choke plug, accumulator leak, mud weight drop), cohort gradebook export (JSON & RFC 4180 CSV), and flight-recorder telemetry replay scrubbing.
-14. **Procedural Rig Audio Engine** — 100% offline Web Audio synthesis of physical oilfield machinery: triplex mud pump stroke thumps, pneumatic air booster compressor hiss, high-velocity hydraulic choke fluid/gas shearing rush, heavy BOP ram hydraulic actuation clunks, and alarm sirens.
-15. **Crew Resource Management (CRM) Mode (`/crew`)** — Multi-student collaborative team simulator supporting IADC WellSharp & IWCF Level 4 crew training. Distributes operational authority across dedicated rig-floor stations (Driller, Choke Operator, Toolpusher, Mud Engineer, Observer) with real-time WebSocket synchronization, role permission gating, tactical VHF intercom radio callouts, and live multi-user telemetry.
-16. **Multi-Monitor Detachable Cockpit Suite** — One-click window detachment for physical dual/triple-monitor simulator setups. Pop out individual workstations (Remote Choke, Driller's Doghouse, Manifolds P&ID, BOP Stack, Wellbore Schematic, EDR Trends) or launch an auto-tiled 3-screen rig suite with sub-millisecond cross-window state synchronization via `BroadcastChannel`.
-17. **Visual Scenario & Custom Well Program Builder** — Graphical curriculum designer in `/teacher` allowing instructors to define custom casing depths, shoe fracture gradients (LOT), mud programs, initial shut-in pressures (SIDPP/SICP), and scripted in-flight faults (choke plug/washout, pump breakdown, accumulator leak) saved to disk and instantly deployed to trainees.
-18. **Oil-Based Mud (OBM) Gas Solubility & Flash Breakout Engine** — Downhole PVT methane dissolution model in hydrocarbon base oil. Conceals influx downhole with only ~12% liquid swelling volume and near-zero pit gain, followed by rapid, violent methane breakout above the bubble point (1,500 psia) as gas flashes out of solution near surface.
-19. **Certified Kill Plot & Audit Title Block (`plot_kill`, `plot_session_kill`, `save_kill_plot`)** — Standardized oilfield engineering certification title block stamped onto every diagnostic kill plot (both theoretical method plans and live simulator runs). Displays **Student Name**, **Instructor / Assessor Name**, **Complication / Incident**, **Well Name**, and **Date & Time**, alongside verification standards and grading scores. Supports 1-click high-resolution PNG & vector SVG export from both the student console (`/` Debrief) and instructor master station (`/teacher`).
+
+Also included:
+
+- **Rule-based debrief scoring** (`sim/ai_coach.py`) — 0–100 score, letter grade, category breakdowns, point deductions with the physical reason for each, strengths, and a timeline. Fixed rules on the session's metrics; no language model, and not an IADC or IWCF assessment.
+- **Instructor Master Station (`/teacher`)** — Live multi-student grid dashboard, remote master freeze / whiteboard mode with live multiphase fluid column rendering, dynamic fault injection (pump failure, choke plug, accumulator leak, mud weight drop), cohort gradebook export (JSON & RFC 4180 CSV), and flight-recorder telemetry replay scrubbing.
+- **Procedural Rig Audio Engine** — 100% offline Web Audio synthesis of physical oilfield machinery: triplex mud pump stroke thumps, pneumatic air booster compressor hiss, high-velocity hydraulic choke fluid/gas shearing rush, heavy BOP ram hydraulic actuation clunks, and alarm sirens.
+- **Crew Resource Management (CRM) Mode (`/crew`)** — Multi-student collaborative team simulator for crew-style drills. Distributes operational authority across dedicated rig-floor stations (Driller, Choke Operator, Toolpusher, Mud Engineer, Observer) with real-time WebSocket synchronization, role permission gating, tactical VHF intercom radio callouts, and live multi-user telemetry.
+- **Multi-Monitor Detachable Cockpit Suite** — One-click window detachment for physical dual/triple-monitor simulator setups. Pop out individual workstations (Remote Choke, Driller's Doghouse, Manifolds P&ID, BOP Stack, Wellbore Schematic, EDR Trends) or launch an auto-tiled 3-screen rig suite, kept in step across windows by `BroadcastChannel`.
+- **Visual Scenario & Custom Well Program Builder** — Graphical curriculum designer in `/teacher` allowing instructors to define custom casing depths, shoe fracture gradients (LOT), mud programs, initial shut-in pressures (SIDPP/SICP), and scripted in-flight faults (choke plug/washout, pump breakdown, accumulator leak) saved to disk and instantly deployed to trainees.
+- **Oil-Based Mud (OBM) Gas Solubility & Flash Breakout Engine** — Downhole PVT methane dissolution model in hydrocarbon base oil. Conceals influx downhole with only ~12% liquid swelling volume and near-zero pit gain, followed by rapid, violent methane breakout above the bubble point (1,500 psia) as gas flashes out of solution near surface.
+- **Kill plot title block (`plot_kill`, `plot_session_kill`, `save_kill_plot`)** — A training-record title block on every kill plot (method plans and simulator runs), showing **Student Name**, **Instructor / Assessor Name**, **Complication / Incident**, **Well Name**, **Date & Time** and the grade. It is a training record, not a certification. Supports 1-click high-resolution PNG & vector SVG export from both the student console (`/` Debrief) and instructor master station (`/teacher`).
 
 ### Running it on a public URL
 
@@ -123,7 +125,7 @@ python -m wellcontrol.mcp_server
 | `evaluate_kill_methods` | Evaluates all 7 methods (`drillers`, `wait_and_weight`, `volumetric`, `stripping`, `lube_and_bleed`, `reverse`, `bullhead`) across any BOP × trajectory configuration; returns KMW, MAASP, usable/blocked verdicts, and peak shoe margins. |
 | `plan_well_kill` | Generates a complete `KillPlan`, stage-by-stage procedure, drill pipe step-down schedule segments (flagging horizontal lateral pressure reversals), and optional two-phase `strip_then_kill` sequences. |
 | `plan_stripping_and_snubbing` | CWI calculator for stripping/snubbing pipe through closed BOPs: computes upward wellhead force, buoyed pipe weight, exact balance point (`balance_point_md_ft`), closed-end vs. open-end displacement, gas migration bleed allowance, surge pressure, and missed-bleed pressure spikes. |
-| `simulator_list_scenarios` | Lists all 10 built-in training scenarios (`drillers`, `find_the_kick`, `volumetric`, `lube_and_bleed`, `stripping`, `reverse`, `subsea`, `horizontal`, `weak_shoe`, `choke_plugs`). |
+| `simulator_list_scenarios` | Lists all 15 built-in training scenarios (`drillers`, `wait_and_weight`, `find_the_kick`, `volumetric`, `bullhead`, `lube_and_bleed`, `stripping`, `reverse`, `choke_plugs`, `horizontal`, `subsea`, `weak_shoe`, `trapped_gas_subsea`, `snubbing`, `obm_kick`). |
 | `simulator_create_or_step` | Creates or advances a live `Session`, operating the choke, pump, stripping drawworks, and manifold valves, and returns rig gauges, kill sheet, and graded debriefs. |
 
 **Inputs are checked before anything is computed.** A negative SIDPP, a mud weight outside 6–22 ppg (a value like 1.2 gets a hint that it looks like specific gravity), a zero pit gain, a non-finite number, a choke setting outside 0–100%, or an unknown method, scenario or valve name is refused with an error naming each bad argument, so the agent can correct them all in one retry. Readings that are possible but suspicious, such as SICP below SIDPP, are planned but come back in `input_warnings`, together with what the plan assumed instead. One simulator call advances at most an hour of well time, and the server keeps at most 20 simulator sessions, dropping the least recently used.

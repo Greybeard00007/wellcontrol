@@ -115,9 +115,9 @@ class Valve:
 
 
 def default_valves() -> list[Valve]:
-    """Authentic drilling rig circulating, standpipe, and API 16C choke manifold lineup."""
+    """Drilling rig circulating, standpipe, and choke manifold lineup."""
     return [
-        # --- Standpipe Manifold (matching authentic 9-valve rig arrangement) ---
+        # --- Standpipe Manifold (a typical 9-valve rig arrangement) ---
         Valve("pump_discharge", "MP1 discharge valve", Node.PUMP, Node.STANDPIPE,
               state=ValveState.CLOSED),
         Valve("mp2_discharge", "MP2 discharge valve", Node.PUMP_2, Node.STANDPIPE,
@@ -166,7 +166,7 @@ def default_valves() -> list[Valve]:
         Valve("kill_line_valve", "Kill line valve (HCR)", Node.ANNULUS, Node.KILL_LINE,
               bidirectional=True, state=ValveState.CLOSED),
 
-        # --- Choke & Kill Manifold (API Spec 16C Standard) ---
+        # --- Choke & Kill Manifold (typical layout) ---
         Valve("choke_line_to_manifold", "Choke line inlet master", Node.CHOKE_LINE, Node.CHOKE_MANIFOLD,
               bidirectional=True, state=ValveState.OPEN),
         Valve("kill_line_to_manifold", "Kill line inlet master", Node.KILL_LINE, Node.CHOKE_MANIFOLD,

@@ -443,8 +443,7 @@ class TestScreens:
     def test_the_pressure_gauges_are_dials(self, client):
         """A needle shows the rate and which way it is going without being read.
 
-        The panel is built the way a rig builds it -- see simulator_screens/ for
-        the references it is drawn from.
+        The panel is built the way a rig builds it.
         """
         text = client.get("/").text
         assert "function dial(" in text
@@ -869,7 +868,7 @@ class TestEdrTrends:
 
 
 class TestKillPlotCertification:
-    """Official Kill Plot & Certification Audit Record with Title Block."""
+    """Kill plot and training-record title block."""
 
     def test_session_metadata_crud(self, client, session_id):
         # Fetch default metadata
@@ -977,4 +976,4 @@ class TestKillPlotCertification:
         # Teacher console
         t_text = client.get("/teacher").text
         assert "kill-plot.png" in t_text
-        assert "Certified Kill Plot" in t_text
+        assert "Kill Plot" in t_text
