@@ -17,7 +17,7 @@ from wellcontrol.sim.scenario import SCENARIOS
 
 shared.inject_industrial_theme()
 
-st.title("🎮 Well Control Simulator & Console")
+st.title("🎮 Well Control Simulator & Driller's Console")
 
 st.markdown(
     """
@@ -55,7 +55,7 @@ with col2:
         """
         - **Multiplayer Roles**: Driller, Choke, Toolpusher, Mud.
         - **Real-Time WebSockets**: Live shared well synchronization.
-        - **Tactical Intercom**: Standard IADC/IWCF radio callouts.
+        - **Tactical Intercom**: Standard rig-floor radio callouts.
         - **Team Discipline**: Role-authorized controls & locks.
         """
     )
@@ -68,7 +68,7 @@ with col3:
         - **Live Grid**: Monitor all active students.
         - **Fault Injector**: Trigger surprise rig faults.
         - **Master Freeze**: Pause runs for coaching.
-        - **AI Gradebook**: IADC scoring and CSV export.
+        - **Gradebook**: rule-based scoring and CSV export.
         """
     )
     st.link_button("🎓 Open Teacher Station", teacher_url, type="secondary")

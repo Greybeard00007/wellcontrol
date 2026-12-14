@@ -162,7 +162,7 @@ def _render_title_block(
     figure,
     palette: Theme,
     *,
-    title: str = "WELL CONTROL KILL PLOT & CERTIFICATION AUDIT RECORD",
+    title: str = "WELL CONTROL KILL PLOT & TRAINING RECORD",
     student_name: str | None = None,
     instructor_name: str | None = None,
     complication: str | None = None,
@@ -170,7 +170,7 @@ def _render_title_block(
     date: str | None = None,
     status: str | None = None,
 ) -> None:
-    """Standardized oilfield engineering certification title block.
+    """Training-record title block for a kill plot.
 
     Stamps the plot with the five mandatory audit parameters: student name,
     instructor / assessor name, active complication or scenario fault,
@@ -228,7 +228,7 @@ def _render_title_block(
     )
     ax.text(
         0.985, 0.81,
-        "IADC WELLSHARP / IWCF LEVEL 4 AUDIT TRAIL",
+        "TRAINING RECORD - NOT A CERTIFICATION",
         color="#38bdf8",
         fontsize=7.5,
         fontweight="bold",
@@ -267,9 +267,9 @@ def _render_title_block(
     ax.text(0.69, 0.46, "DATE / TIME:", color=label_col, fontsize=7.5, fontweight="bold", va="center", transform=ax.transAxes)
     ax.text(0.78, 0.46, d_name, color=val_col, fontsize=8.0, va="center", transform=ax.transAxes)
 
-    st_text = status or "CERTIFIED COMPLETE"
+    st_text = status or "COMPLETE"
     st_lower = st_text.lower()
-    st_col = "#16a34a" if ("pass" in st_lower or "excellent" in st_lower or "certified" in st_lower) else ("#dc2626" if "fail" in st_lower else "#d97706")
+    st_col = "#16a34a" if ("pass" in st_lower or "excellent" in st_lower or "distinction" in st_lower) else ("#dc2626" if "fail" in st_lower else "#d97706")
     ax.text(0.69, 0.18, "STATUS / GRADE:", color=label_col, fontsize=7.5, fontweight="bold", va="center", transform=ax.transAxes)
     ax.text(0.81, 0.18, st_text, color=st_col, fontsize=8.5, fontweight="bold", va="center", transform=ax.transAxes)
 
@@ -287,19 +287,19 @@ def plot_kill(
     status: str | None = None,
     include_title_block: bool = True,
 ):
-    """The full diagnostic set for a kill plan with optional certification title block.
+    """The full diagnostic set for a kill plan with optional training-record title block.
 
     Args:
         plan: A :class:`~wellcontrol.methods.base.KillPlan`.
         theme: ``"light"`` or ``"dark"``.
         figsize: Figure size in inches.
-        student_name: Trainee name for the official title block.
-        instructor_name: Assessor/instructor name for the official title block.
+        student_name: Trainee name for the title block.
+        instructor_name: Assessor/instructor name for the title block.
         complication: Active complication/incident description.
         well_name: Well name or program identifier.
-        date: Execution/certification timestamp.
+        date: Execution timestamp.
         status: Verification status or grading outcome.
-        include_title_block: Whether to render the standardized certification header.
+        include_title_block: Whether to render the training-record header.
 
     Returns:
         A matplotlib ``Figure``. Panels with no data are omitted, so a method
@@ -525,7 +525,7 @@ def plot_session_kill(
     include_title_block: bool = True,
     x_axis: str = "strokes",
 ):
-    """Generate an official certified kill plot for a simulator training run.
+    """Generate a kill plot for a simulator training run.
 
     Args:
         session: A :class:`~wellcontrol.sim.session.Session`.
@@ -536,8 +536,8 @@ def plot_session_kill(
         complication: Incident / scenario complication description.
         well_name: Well name. Defaults to session.get_well_name().
         date: Execution timestamp. Defaults to session.created_at.
-        status: Certification status or grade outcome.
-        include_title_block: Whether to render the standardized certification header.
+        status: Grade outcome.
+        include_title_block: Whether to render the training-record header.
         x_axis: ``"strokes"`` or ``"time"``.
     """
     from matplotlib.figure import Figure
@@ -593,7 +593,7 @@ def plot_session_kill(
         _render_title_block(
             figure,
             palette,
-            title="WELL CONTROL SIMULATOR — OFFICIAL KILL PLOT",
+            title="WELL CONTROL SIMULATOR — KILL PLOT",
             student_name=s_name,
             instructor_name=i_name,
             complication=c_name,
@@ -690,7 +690,7 @@ def save_kill_plot(
     dpi: int = 150,
     **metadata,
 ) -> None:
-    """Plot and save a kill plot with student and well certification metadata.
+    """Plot and save a kill plot with student and well metadata.
 
     Args:
         target: Either a :class:`~wellcontrol.methods.base.KillPlan` or
