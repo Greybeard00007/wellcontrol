@@ -16,6 +16,8 @@ Run over stdio for Claude Desktop, Cursor, or OpenAI Agents SDK::
 
 from __future__ import annotations
 
+import math
+from collections import OrderedDict
 from dataclasses import replace
 from typing import Any
 
@@ -33,7 +35,146 @@ from .stripping import (
 from .wellconfig import BOPLocation, Trajectory, WellConfiguration
 
 # In-memory simulator session store for multi-turn agentic well control runs.
-_SIM_SESSIONS: dict[str, Session] = {}
+# Least recently used sessions are dropped beyond MAX_SIM_SESSIONS, so a long
+# agent conversation cannot grow it without limit.
+_SIM_SESSIONS: OrderedDict[str, Session] = OrderedDict()
+MAX_SIM_SESSIONS = 20
+
+#: Longest stretch of well time one simulator call may advance, seconds. The
+#: engine runs synchronously at 0.1 s steps; an hour of well time takes a few
+#: seconds, a day would block the server for minutes.
+MAX_ADVANCE_SECONDS = 3600.0
+
+# Plausible ranges for the readings an agent can supply. These are sanity
+# bounds that catch wrong units and impossible values, not operating limits.
+MUD_WEIGHT_RANGE_PPG = (6.0, 22.0)
+MAX_SHUT_IN_PRESSURE_PSI = 20000.0
+MAX_MIGRATION_FT_PER_HR = 20000.0
+
+
+# --------------------------------------------------------------------------
+# Input validation
+# --------------------------------------------------------------------------
+
+class ToolInputError(ValueError):
+    """An agent supplied inputs that are invalid or physically impossible.
+
+    The message lists every problem found, each naming the argument, so the
+    agent can correct them all in one retry. Raised rather than returned so
+    the MCP client sees a tool error and never a plan built on bad numbers.
+    """
+
+    def __init__(self, problems: list[str]) -> None:
+        self.problems = list(problems)
+        super().__init__(
+            "Refused, nothing was computed. "
+            + " ".join(f"({i}) {p}" for i, p in enumerate(self.problems, 1))
+        )
+
+
+def _finite(name: str, value: float | None, problems: list[str]) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        problems.append(f"{name} must be a number, got {value!r}.")
+        return False
+    if not math.isfinite(value):
+        problems.append(f"{name} must be a finite number, got {value!r}.")
+        return False
+    return True
+
+
+def _check_range(
+    name: str,
+    value: float | None,
+    low: float | None,
+    high: float | None,
+    problems: list[str],
+    *,
+    low_inclusive: bool = True,
+    hint: str = "",
+) -> None:
+    if not _finite(name, value, problems):
+        return
+    assert value is not None
+    too_low = low is not None and (value < low if low_inclusive else value <= low)
+    too_high = high is not None and value > high
+    if too_low or too_high:
+        if low is not None and high is not None:
+            bound = f"between {low:g} and {high:g}"
+        elif low is not None:
+            bound = f"at least {low:g}" if low_inclusive else f"greater than {low:g}"
+        else:
+            bound = f"at most {high:g}"
+        problems.append(f"{name} must be {bound}, got {value:g}.{hint}")
+
+
+def _check_mud_weight(name: str, value: float | None, problems: list[str]) -> None:
+    hint = ""
+    if (
+        _finite(name, value, []) and value is not None
+        and 0.5 <= value <= 3.0
+    ):
+        hint = (
+            f" That looks like specific gravity; in ppg it would be "
+            f"{value * 8.33:.1f}."
+        )
+    low, high = MUD_WEIGHT_RANGE_PPG
+    _check_range(name, value, low, high, problems, hint=hint)
+
+
+def _check_well_overrides(
+    sidpp_psi: float | None,
+    sicp_psi: float | None,
+    pit_gain_bbl: float | None,
+    mud_weight_ppg: float | None,
+    bit_off_bottom_ft: float,
+    gas_migration_rate_ft_per_hr: float | None,
+) -> None:
+    """Refuse readings no real kick could produce, naming each one."""
+    problems: list[str] = []
+    sidpp_hint = ""
+    if _finite("sidpp_psi", sidpp_psi, []) and sidpp_psi is not None and sidpp_psi < 0:
+        sidpp_hint = (
+            " A negative SIDPP is not a shut-in reading; with a float in the "
+            "string it reads zero, not below."
+        )
+    _check_range(
+        "sidpp_psi", sidpp_psi, 0.0, MAX_SHUT_IN_PRESSURE_PSI, problems,
+        hint=sidpp_hint,
+    )
+    _check_range("sicp_psi", sicp_psi, 0.0, MAX_SHUT_IN_PRESSURE_PSI, problems)
+    _check_range(
+        "pit_gain_bbl", pit_gain_bbl, 0.0, None, problems, low_inclusive=False,
+        hint=" A kill plan needs the influx volume that was taken.",
+    )
+    _check_mud_weight("mud_weight_ppg", mud_weight_ppg, problems)
+    _check_range("bit_off_bottom_ft", bit_off_bottom_ft, 0.0, None, problems)
+    _check_range(
+        "gas_migration_rate_ft_per_hr", gas_migration_rate_ft_per_hr,
+        0.0, MAX_MIGRATION_FT_PER_HR, problems,
+    )
+    if problems:
+        raise ToolInputError(problems)
+
+
+def _input_warnings(well: WellState) -> list[str]:
+    """Readings that are possible but suspicious, and what the plan did."""
+    warnings: list[str] = []
+    gradient, measured = well.influx_gradient_resolved
+    if well.sicp_psi < well.sidpp_psi:
+        warnings.append(
+            f"SICP ({well.sicp_psi:.0f} psi) is below SIDPP ({well.sidpp_psi:.0f} "
+            "psi), which implies an influx heavier than the mud. That usually "
+            "means a reading is wrong. Check both gauges. The plan assumes a gas "
+            f"influx ({gradient:.2f} psi/ft) instead of the readings."
+        )
+    elif not measured and well.influx_gradient_override is None:
+        warnings.append(
+            f"The influx gradient could not be derived from SICP - SIDPP, so the "
+            f"planning value for gas ({gradient:.2f} psi/ft) is used."
+        )
+    return warnings
 
 
 def _build_configured_well(
@@ -46,23 +187,37 @@ def _build_configured_well(
     bit_off_bottom_ft: float = 0.0,
     gas_migration_rate_ft_per_hr: float | None = None,
 ) -> WellState:
-    """Build a :class:`WellState` from a standard configuration with overrides."""
+    """Build a :class:`WellState` from a standard configuration with overrides.
+
+    Raises :class:`ToolInputError` for readings no real kick could produce.
+    """
+    _check_well_overrides(
+        sidpp_psi,
+        sicp_psi,
+        pit_gain_bbl,
+        mud_weight_ppg,
+        bit_off_bottom_ft,
+        gas_migration_rate_ft_per_hr,
+    )
     try:
         bop_enum = BOPLocation(bop.lower().strip())
     except ValueError as exc:
         valid = [b.value for b in BOPLocation]
-        raise ValueError(f"Unknown bop {bop!r}; choose from {valid}") from exc
+        raise ToolInputError([f"Unknown bop {bop!r}; choose from {valid}."]) from exc
 
     try:
         traj_enum = Trajectory(trajectory.lower().strip())
     except ValueError as exc:
         valid = [t.value for t in Trajectory]
-        raise ValueError(
-            f"Unknown trajectory {trajectory!r}; choose from {valid}"
+        raise ToolInputError(
+            [f"Unknown trajectory {trajectory!r}; choose from {valid}."]
         ) from exc
 
     config = WellConfiguration(bop_enum, traj_enum)
-    well = examples.well_state(config, bit_off_bottom_ft=max(0.0, bit_off_bottom_ft))
+    try:
+        well = examples.well_state(config, bit_off_bottom_ft=bit_off_bottom_ft)
+    except ValueError as exc:
+        raise ToolInputError([f"bit_off_bottom_ft: {exc}."]) from exc
 
     overrides: dict[str, Any] = {}
     if sidpp_psi is not None:
@@ -110,11 +265,17 @@ def evaluate_kill_methods(
         bit_off_bottom_ft=bit_off_bottom_ft,
         gas_migration_rate_ft_per_hr=gas_migration_rate_ft_per_hr,
     )
-    matrix = applicability_matrix(well)
+    try:
+        matrix = applicability_matrix(well)
+    except ValueError as exc:
+        raise ToolInputError([str(exc)]) from exc
     methods_report: dict[str, dict[str, Any]] = {}
 
     for method in METHODS:
-        plan = method.plan(well)
+        try:
+            plan = method.plan(well)
+        except ValueError as exc:
+            raise ToolInputError([f"{method.name}: {exc}"]) from exc
         peak_shoe = plan.peak_shoe_pressure_psi
         frac = plan.shoe_frac_pressure_psi
         margin = (
@@ -139,6 +300,7 @@ def evaluate_kill_methods(
 
     maasp = well.maasp_psi()
     return {
+        "input_warnings": _input_warnings(well),
         "configuration": {
             "key": well.configuration.key,
             "label": well.configuration.label,
@@ -167,6 +329,7 @@ def evaluate_kill_methods(
             ),
             "influx_gradient_psi_per_ft": round(well.influx_gradient_psi_per_ft, 3),
             "influx_density_ppg": round(well.influx_density_ppg, 2),
+            "influx_gradient_from_readings": well.influx_gradient_resolved[1],
         },
         "usable_methods": [
             k for k, v in methods_report.items() if v["usable"]
@@ -227,10 +390,23 @@ def plan_well_kill(
         bit_off_bottom_ft=bit_off_bottom_ft,
         gas_migration_rate_ft_per_hr=gas_migration_rate_ft_per_hr,
     )
-    plan = plan_kill(well, method_key)
-    segments = well.kill_sheet.schedule_segments()
+    try:
+        plan = plan_kill(well, method_key)
+        segments = well.kill_sheet.schedule_segments()
+    except KeyError as exc:
+        raise ToolInputError([str(exc.args[0]) if exc.args else str(exc)]) from exc
+    except ValueError as exc:
+        raise ToolInputError([str(exc)]) from exc
+    if include_strip_then_kill and follow_on_kill_method not in (
+        "drillers", "wait_and_weight"
+    ):
+        raise ToolInputError([
+            f"follow_on_kill_method must be 'drillers' or 'wait_and_weight', "
+            f"got {follow_on_kill_method!r}."
+        ])
 
     result: dict[str, Any] = {
+        "input_warnings": _input_warnings(well),
         "method_key": plan.method_key,
         "method_name": plan.method_name,
         "usable": plan.applicability.usable,
@@ -323,11 +499,52 @@ def plan_stripping_and_snubbing(
     gas migration bleed allowance per stand, surge pressure estimate, and the
     surface pressure jump if a single stand is stripped without bleeding.
     """
-    strip_dir = (
-        StripDirection.IN
-        if direction.lower().strip() == "in"
-        else StripDirection.OUT
-    )
+    problems: list[str] = []
+    for name, value in (
+        ("pipe_od_in", pipe_od_in),
+        ("pipe_weight_lb_per_ft", pipe_weight_lb_per_ft),
+        ("stand_length_ft", stand_length_ft),
+        ("annular_capacity_bbl_per_ft", annular_capacity_bbl_per_ft),
+        ("minutes_per_stand", minutes_per_stand),
+        ("hole_id_in", hole_id_in),
+    ):
+        _check_range(name, value, 0.0, None, problems, low_inclusive=False)
+    for name, value in (
+        ("pipe_id_in", pipe_id_in),
+        ("start_depth_md_ft", start_depth_md_ft),
+        ("target_depth_md_ft", target_depth_md_ft),
+        ("surface_pressure_psi", surface_pressure_psi),
+        ("migration_rate_ft_per_hr", migration_rate_ft_per_hr),
+        ("gas_volume_bbl", gas_volume_bbl),
+        ("running_speed_ft_per_min", running_speed_ft_per_min),
+        ("plastic_viscosity_cp", plastic_viscosity_cp),
+        ("yield_point_lbf_100ft2", yield_point_lbf_100ft2),
+    ):
+        _check_range(name, value, 0.0, None, problems)
+    _check_mud_weight("mud_weight_ppg", mud_weight_ppg, problems)
+    if (
+        _finite("pipe_od_in", pipe_od_in, []) and _finite("pipe_id_in", pipe_id_in, [])
+        and pipe_id_in >= pipe_od_in
+    ):
+        problems.append(
+            f"pipe_id_in ({pipe_id_in:g}) must be smaller than pipe_od_in "
+            f"({pipe_od_in:g})."
+        )
+    if (
+        _finite("hole_id_in", hole_id_in, []) and _finite("pipe_od_in", pipe_od_in, [])
+        and hole_id_in <= pipe_od_in
+    ):
+        problems.append(
+            f"hole_id_in ({hole_id_in:g}) must be larger than pipe_od_in "
+            f"({pipe_od_in:g})."
+        )
+    normalized = direction.lower().strip() if isinstance(direction, str) else ""
+    if normalized not in ("in", "out"):
+        problems.append(f"direction must be 'in' or 'out', got {direction!r}.")
+    if problems:
+        raise ToolInputError(problems)
+
+    strip_dir = StripDirection.IN if normalized == "in" else StripDirection.OUT
     op = StrippingOperation(
         pipe_od_in=pipe_od_in,
         pipe_id_in=pipe_id_in,
@@ -343,7 +560,10 @@ def plan_stripping_and_snubbing(
         migration_rate_ft_per_hr=migration_rate_ft_per_hr,
         minutes_per_stand=minutes_per_stand,
     )
-    steps = op.schedule()
+    try:
+        steps = op.schedule()
+    except ValueError as exc:
+        raise ToolInputError([str(exc)]) from exc
 
     missed_stand_psi: float | None = None
     if gas_volume_bbl > op.volume_per_stand_bbl and surface_pressure_psi >= 0:
@@ -438,13 +658,42 @@ def simulator_create_or_step(
     well time, inspect surface gauges and the latched kill sheet, and request a
     graded debrief against the scenario standard.
     """
+    problems: list[str] = []
+    _check_range("choke_percent", choke_percent, 0.0, 100.0, problems)
+    _check_range("pump_spm", pump_spm, 0.0, 200.0, problems)
+    _check_range("strip_fpm", strip_fpm, -120.0, 120.0, problems)
+    _check_range(
+        "advance_seconds", advance_seconds, 0.0, MAX_ADVANCE_SECONDS, problems,
+        hint=" Advance in steps and check the gauges between them.",
+    )
+    if problems:
+        raise ToolInputError(problems)
+
     if session_id is None or session_id not in _SIM_SESSIONS:
-        session = Session.for_scenario(scenario)
+        try:
+            session = Session.for_scenario(scenario)
+        except KeyError as exc:
+            raise ToolInputError([str(exc.args[0]) if exc.args else str(exc)]) from exc
         sid = session_id or session.session_id
         _SIM_SESSIONS[sid] = session
+        while len(_SIM_SESSIONS) > MAX_SIM_SESSIONS:
+            _SIM_SESSIONS.popitem(last=False)
     else:
         sid = session_id
         session = _SIM_SESSIONS[sid]
+        _SIM_SESSIONS.move_to_end(sid)
+
+    # Check every valve name before moving any, so a typo leaves the lineup
+    # exactly as it was rather than half changed.
+    known_valves = {valve.name for valve in session.simulator.flow_path.valves}
+    unknown = [
+        v for v in (open_valves or []) + (close_valves or []) if v not in known_valves
+    ]
+    if unknown:
+        raise ToolInputError([
+            f"No valve called {name!r}. Available: {', '.join(sorted(known_valves))}."
+            for name in unknown
+        ])
 
     if open_valves:
         for valve_name in open_valves:
