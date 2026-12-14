@@ -5,8 +5,11 @@ import pytest
 from wellcontrol import examples
 from wellcontrol.subsea import (
     SubseaGeometry,
+    choke_line_friction_excess,
     choke_line_friction_measured,
-    corrected_initial_circulating_pressure,
+    dynamic_casing_pressure,
+    scr_through_riser_from_choke_line,
+    subsea_initial_circulating_pressure,
     hydrostatic_loss_on_disconnect,
     pressure_at_wellhead,
     riser_margin_ppg,
@@ -172,21 +175,73 @@ class TestChokeLine:
         with pytest.raises(ValueError, match="not physical"):
             choke_line_friction_measured(1250.0, 900.0)
 
-    def test_corrected_icp_subtracts_friction(self):
-        """500 + 900 - 350 = 1050 psi, not 1400."""
-        assert corrected_initial_circulating_pressure(500.0, 900.0, 350.0) == (
-            pytest.approx(1050.0)
+    # Subsea start-up, as the rig does it: bring the pump up holding the static
+    # kill line gauge at SICP (the choke gauge falls to SICP - CLFP), then swap
+    # to the drill pipe gauge, which reads SIDPP + SCR through the riser.
+
+    def test_icp_does_not_subtract_friction(self):
+        """500 + 900 = 1400 psi. Friction comes off the casing, not ICP."""
+        assert subsea_initial_circulating_pressure(500.0, 900.0, 350.0, 664.0) == (
+            pytest.approx(1400.0)
         )
 
-    def test_kill_sheet_applies_the_correction(self):
+    def test_choke_line_scr_gives_the_same_icp(self):
+        """SIDPP + (SCR_choke - CLFP) = 500 + (1250 - 350) = 1400 psi."""
+        scr = scr_through_riser_from_choke_line(1250.0, 350.0)
+        assert scr == pytest.approx(900.0)
+        assert subsea_initial_circulating_pressure(500.0, scr, 350.0, 664.0) == (
+            pytest.approx(1400.0)
+        )
+
+    def test_choke_line_scr_below_friction_is_rejected(self):
+        with pytest.raises(ValueError, match="not physical"):
+            scr_through_riser_from_choke_line(300.0, 350.0)
+
+    def test_friction_above_sicp_lands_on_the_well(self):
+        """CLFP 350 > SICP 200: ICP = 500 + 900 + (350 - 200) = 1550 psi."""
+        assert subsea_initial_circulating_pressure(500.0, 900.0, 350.0, 200.0) == (
+            pytest.approx(1550.0)
+        )
+
+    def test_dynamic_casing_and_excess(self):
+        assert dynamic_casing_pressure(664.0, 350.0) == pytest.approx(314.0)
+        assert choke_line_friction_excess(664.0, 350.0) == 0.0
+        assert dynamic_casing_pressure(200.0, 350.0) == 0.0
+        assert choke_line_friction_excess(200.0, 350.0) == pytest.approx(150.0)
+
+    def test_kill_sheet_leaves_icp_and_fcp_alone(self):
         with_clf = examples.deepwater_kill_sheet(350.0)
         without = examples.deepwater_kill_sheet(0.0)
-        assert without.initial_circulating_pressure_psi - (
-            with_clf.initial_circulating_pressure_psi
-        ) == pytest.approx(350.0)
-        assert without.final_circulating_pressure_psi - (
-            with_clf.final_circulating_pressure_psi
-        ) == pytest.approx(350.0)
+        assert with_clf.initial_circulating_pressure_psi == pytest.approx(1400.0)
+        assert with_clf.initial_circulating_pressure_psi == pytest.approx(
+            without.initial_circulating_pressure_psi
+        )
+        assert with_clf.final_circulating_pressure_psi == pytest.approx(
+            without.final_circulating_pressure_psi
+        )
+
+    def test_kill_sheet_takes_friction_off_the_casing(self):
+        sheet = examples.deepwater_kill_sheet(350.0)
+        assert sheet.dynamic_casing_pressure_psi == pytest.approx(664.0 - 350.0)
+        assert "kill line" in sheet.startup_instruction()
+
+    def test_kill_sheet_carries_startup_excess(self):
+        """With CLFP above SICP the excess is on ICP, schedule and FCP alike."""
+        from dataclasses import replace
+
+        base = examples.deepwater_kill_sheet(0.0)
+        sheet = replace(base, choke_line_friction_psi=base.sicp_psi + 100.0)
+        assert sheet.startup_choke_line_excess_psi == pytest.approx(100.0)
+        assert sheet.initial_circulating_pressure_psi == pytest.approx(
+            base.initial_circulating_pressure_psi + 100.0
+        )
+        assert sheet.final_circulating_pressure_psi == pytest.approx(
+            base.final_circulating_pressure_psi + 100.0
+        )
+        first = sheet.schedule_by_depth(10)[0].drill_pipe_pressure_psi
+        assert first == pytest.approx(
+            base.schedule_by_depth(10)[0].drill_pipe_pressure_psi + 100.0, abs=1
+        )
 
 
 class TestRiserMargin:
@@ -233,4 +288,51 @@ class TestSubseaPressures:
         geom = examples.deepwater_geometry()
         assert pressure_at_wellhead(1000.0, 12.5, geom) == pytest.approx(
             4298.75, abs=0.5
+        )
+
+
+class TestSubseaPlanOnTheReferenceWell:
+    """The numbers chapter 9 quotes, from the plan rather than a formula."""
+
+    @pytest.fixture
+    def well(self):
+        from wellcontrol.wellconfig import BOPLocation, Trajectory, WellConfiguration
+
+        return examples.well_state(
+            WellConfiguration(BOPLocation.SUBSEA, Trajectory.VERTICAL)
+        )
+
+    def test_start_up_takes_friction_off_the_casing(self, well):
+        from wellcontrol.methods import plan_kill
+
+        plan = plan_kill(well, "wait_and_weight")
+        assert plan.trace[0].drill_pipe_psi == pytest.approx(1400.0, abs=1)
+        assert plan.trace[0].casing_psi == pytest.approx(314.0, abs=1)
+        assert plan.summary["ICP (psi)"] == 1400
+        assert "kill line" in plan.stages[1].description
+
+    def test_late_kill_friction_lands_on_the_well(self, well):
+        from wellcontrol.methods import plan_kill
+
+        plan = plan_kill(well, "wait_and_weight")
+        assert plan.summary["Choke fully open from stroke"] == 10571
+        assert plan.summary["Max extra BHP from choke line friction (psi)"] == 350
+        assert plan.summary["Margin at shoe (psi)"] == 39
+        assert any("choke is fully open" in w for w in plan.applicability.warnings)
+
+    def test_reverse_circulation_adds_line_friction_to_pump_pressure(self, well):
+        """Pumping down a subsea line loses its friction upstream of the
+        stack: the pump works harder, the well does not see it."""
+        from dataclasses import replace
+
+        from wellcontrol.methods import plan_kill
+
+        with_clf = plan_kill(well, "reverse")
+        without = plan_kill(replace(well, choke_line_friction_psi=0.0), "reverse")
+        # Same subsea well, with and without the 350 psi of line friction.
+        assert with_clf.trace[0].casing_psi - without.trace[0].casing_psi == (
+            pytest.approx(350.0, abs=1)
+        )
+        assert with_clf.peak_shoe_pressure_psi == pytest.approx(
+            without.peak_shoe_pressure_psi, abs=1
         )
