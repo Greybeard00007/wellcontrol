@@ -37,7 +37,7 @@ except ImportError:  # pragma: no cover - core install without [mcp]
 from . import examples
 from .methods import METHODS, WellState, applicability_matrix, plan_kill, strip_then_kill
 from .rheology import BinghamPlastic
-from .sim import Session, Standard, ValveState
+from .sim import Session, ValveState
 from .sim.scenario import SCENARIOS
 from .stripping import (
     StripDirection,

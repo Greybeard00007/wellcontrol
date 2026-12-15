@@ -10,11 +10,10 @@ deductions, and actionable timestamped instructor coaching feedback.
 
 from __future__ import annotations
 
-import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from .assessment import EventKind, Grade, Severity, assess
+from .assessment import EventKind, assess
 
 if TYPE_CHECKING:
     from .session import Session
@@ -111,7 +110,6 @@ def evaluate_student_session(session: "Session") -> AICoachReport:
     state = sim.state
     standard_assessment = assess(sim, session.scenario.standard if session.scenario else None)
     events = state.event_log.events
-    samples = state.trace
 
     deductions: list[Deduction] = []
     strengths: list[str] = []
@@ -128,7 +126,6 @@ def evaluate_student_session(session: "Session") -> AICoachReport:
     # -------------------------------------------------------------------------
     cat1_feedback = []
     if sim.start.value == "drilling":
-        kick_event = next((e for e in events if e.kind == EventKind.KICK_ZONE_DRILLED), None)
         shut_event = next((e for e in events if e.kind == EventKind.WELL_SHUT_IN_BY_STUDENT), None)
 
         if shut_event:

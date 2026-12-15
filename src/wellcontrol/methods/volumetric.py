@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from .. import rounding
 from ..hydrostatics import expanded_gas_density
-from ..units import PSI_PER_PPG_FT, psi_to_psia
+from ..units import ATMOSPHERIC_PSI, PSI_PER_PPG_FT, psi_to_psia
 from .base import (
     Applicability,
     FluidColumn,
@@ -377,7 +377,7 @@ class LubeAndBleed(KillMethod):
         if gas_volume > self.lube_volume_bbl:
             pump_in_pressure = (
                 psi_to_psia(sicp) * gas_volume / (gas_volume - self.lube_volume_bbl)
-                - 14.7
+                - ATMOSPHERIC_PSI
             )
         else:
             pump_in_pressure = float("inf")

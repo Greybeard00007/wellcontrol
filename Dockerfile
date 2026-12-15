@@ -1,41 +1,31 @@
-# Well Control Simulator -- classroom server.
-#
-# Built for a home Ubuntu server sitting behind Nginx Proxy Manager, which
-# terminates TLS and forwards to the port published below. Nothing here
-# terminates TLS itself.
+# Well Control Simulator -- public demo server.
 #
 #     docker compose up -d --build
 #
-# **One worker, and that is not a tuning choice.** Classes, rosters and every
-# student's engine live in this process's memory, and the clock is a single
-# asyncio task stepping them. A second worker would get its own empty set of
-# classrooms and half the room would land in a class that does not exist.
-# Scaling past one process means sharding classes across processes with a
-# shared store, which is a different design, not a flag.
+# This is the simulator as it is on main: single-user sessions, no logins.
+# docker-compose.yml runs it with WELLCONTROL_PUBLIC_DEMO=1, which blocks the
+# teacher API and custom-scenario writes and caps the number of sessions. The
+# classroom server with instructor logins lives on the classroom-simulator
+# branch, with its own Docker files.
+#
+# **One worker, and that is not a tuning choice.** Every session's engine lives
+# in this process's memory. A second worker would have its own empty set of
+# sessions and half the requests would land on the wrong one.
 
 FROM python:3.13-slim
 
-# Keeps the image small and the logs unbuffered so `docker logs` shows the
-# generated instructor password at first boot.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
 
-# An editable-style install needs the source present, so this layer rebuilds on
-# any source change. Fine here -- the dependency set is four packages and the
-# install is seconds. Split it with a requirements file if that stops being true.
 COPY pyproject.toml README.md ./
 COPY src/ ./src/
 RUN pip install --no-cache-dir ".[sim,plots]"
 
-# Recordings and any future SQLite file land here; compose mounts a volume.
-RUN mkdir -p /data && useradd --create-home --uid 10001 wellcontrol \
-    && chown -R wellcontrol /data /app
+RUN useradd --create-home --uid 10001 wellcontrol && chown -R wellcontrol /app
 USER wellcontrol
-
-ENV WELLCONTROL_DATA_DIR=/data
 
 EXPOSE 8000
 

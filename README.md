@@ -69,7 +69,7 @@ While the kill planner is an *inverse* solver ("what drill pipe pressure should 
 uvicorn wellcontrol.sim.api:app --reload --port 8000
 ```
 
-Open `http://127.0.0.1:8000` (or double-click **`Launch Simulator.bat`** on Windows) to operate the rig console. It is one self-contained page with no external CDNs, and it has 10 screens:
+Open `http://127.0.0.1:8000` (or double-click **`scripts/windows/Launch Simulator.bat`** on Windows) to operate the rig console. It is one self-contained page with no external CDNs, and it has 10 screens:
 
 1. **Driller's Console (`driller`)** — Standpipe pressure, SPM, pit gain, differential flow, hookload (buoyed string weight minus wellhead ejection force), bit depth, pipe moved, displacement, and stripping controls.
 2. **Remote Choke Panel (`choke`)** — Physical remote choke console face carrying four dials (Drill Pipe PSI, Casing PSI, Pump Strokes, Choke Position %) with valve travel lag, pump ramp rates, downhole pressure strip charts, and procedural audio.
@@ -94,7 +94,7 @@ Also included:
 - **Rule-based debrief scoring** (`sim/ai_coach.py`) — 0–100 score, letter grade, category breakdowns, point deductions with the physical reason for each, strengths, and a timeline. Fixed rules on the session's metrics; no language model, and not an IADC or IWCF assessment.
 - **Instructor Master Station (`/teacher`)** — Live multi-student grid dashboard, remote master freeze / whiteboard mode with live multiphase fluid column rendering, dynamic fault injection (pump failure, choke plug, accumulator leak, mud weight drop), cohort gradebook export (JSON & RFC 4180 CSV), and flight-recorder telemetry replay scrubbing.
 - **Procedural Rig Audio Engine** — 100% offline Web Audio synthesis of physical oilfield machinery: triplex mud pump stroke thumps, pneumatic air booster compressor hiss, high-velocity hydraulic choke fluid/gas shearing rush, heavy BOP ram hydraulic actuation clunks, and alarm sirens.
-- **Crew Resource Management (CRM) Mode (`/crew`)** — Multi-student collaborative team simulator for crew-style drills. Distributes operational authority across dedicated rig-floor stations (Driller, Choke Operator, Toolpusher, Mud Engineer, Observer) with real-time WebSocket synchronization, role permission gating, tactical VHF intercom radio callouts, and live multi-user telemetry.
+- **Crew Resource Management (CRM) Mode (`/crew`)** — Multi-student collaborative team simulator for crew-style drills. Distributes operational authority across dedicated rig-floor stations (Driller, Choke Operator, Toolpusher, Mud Engineer, Observer) with real-time WebSocket synchronization, role selection (self-chosen, not authenticated), tactical VHF intercom radio callouts, and live multi-user telemetry.
 - **Multi-Monitor Detachable Cockpit Suite** — One-click window detachment for physical dual/triple-monitor simulator setups. Pop out individual workstations (Remote Choke, Driller's Doghouse, Manifolds P&ID, BOP Stack, Wellbore Schematic, EDR Trends) or launch an auto-tiled 3-screen rig suite, kept in step across windows by `BroadcastChannel`.
 - **Visual Scenario & Custom Well Program Builder** — Graphical curriculum designer in `/teacher` allowing instructors to define custom casing depths, shoe fracture gradients (LOT), mud programs, initial shut-in pressures (SIDPP/SICP), and scripted in-flight faults (choke plug/washout, pump breakdown, accumulator leak) saved to disk and instantly deployed to trainees.
 - **Oil-Based Mud (OBM) Gas Solubility & Flash Breakout Engine** — Downhole PVT methane dissolution model in hydrocarbon base oil. Conceals influx downhole with only ~12% liquid swelling volume and near-zero pit gain, followed by rapid, violent methane breakout above the bubble point (1,500 psia) as gas flashes out of solution near surface.
@@ -202,7 +202,7 @@ The eval also found a bug the tests had missed. Under `mcp` 2.x, a refusal reach
 streamlit run app/streamlit_app.py
 ```
 
-Or double-click **`Launch Kill Planner.bat`**, which builds the environment on
+Or double-click **`scripts/windows/Launch Kill Planner.bat`**, which builds the environment on
 first run and binds to localhost only.
 
 Two pages:
@@ -371,6 +371,32 @@ The unrounded value is 1/19.25 = 0.051948. The gradient functions accept
 `exact=True` if you want it, but 0.052 is what appears on every kill sheet and
 every exam, and the 0.1% difference is far smaller than the uncertainty in the
 mud weight itself.
+
+**MAASP here is the kill-sheet MAASP:** (leak-off EMW − mud weight) × 0.052 ×
+shoe TVD, rounded down to a whole psi. The author's
+[wellsim](https://github.com/Greybeard00007/wellsim) differs in two ways:
+- it uses the exact 0.051948 in most of its modules;
+- its MAASP subtracts a kick margin and uses a compressible mud column.
+
+So the same well can give numbers a few psi apart in the two projects. Neither
+is a bug; they answer different questions.
+
+## How this was built
+
+The domain decisions are the author's: which methods to cover, how each is
+worked on a rig, the directional rounding rules, and what counts as a safe
+answer. Most of the code was written with AI assistance (Claude Code) to that
+specification. `CLAUDE.md` is the working brief that assistant was given, and
+it records why each non-obvious decision was made.
+
+What is checked, and how well, is set out under *Three tiers of evidence* in
+`CLAUDE.md` and in `test_data/second_source/README.md`:
+- one published worked example;
+- one second implementation;
+- the rest internal consistency.
+
+Fixes that change a well control answer, such as subsea choke line friction,
+were made only on the author's confirmation.
 
 ## Scope and limits
 

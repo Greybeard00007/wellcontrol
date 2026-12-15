@@ -930,7 +930,7 @@ class TestKillPlotCertification:
 
     def test_python_plotting_functions_with_title_block(self):
         import io
-        from wellcontrol.plotting import plot_kill, plot_session_kill, save_kill_plot
+        from wellcontrol.plotting import save_kill_plot
         from wellcontrol.sim.session import Session
         from wellcontrol.methods.circulating import DrillersMethod
         from wellcontrol.examples import well_state

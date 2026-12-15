@@ -54,7 +54,7 @@ from enum import Enum
 
 from . import rounding
 from .geometry import closed_end_displacement_bbl_per_ft, metal_displacement_bbl_per_ft
-from .units import PSI_PER_PPG_FT, psi_to_psia
+from .units import ATMOSPHERIC_PSI, PSI_PER_PPG_FT, psi_to_psia
 
 #: Density of steel, ppg. Used for the buoyancy factor.
 STEEL_PPG: float = 65.5
@@ -174,7 +174,7 @@ def pressure_rise_if_not_bled(
     absolute = psi_to_psia(surface_pressure_psi) * gas_volume_bbl / (
         gas_volume_bbl - volume_displaced_bbl
     )
-    return absolute - 14.7
+    return absolute - ATMOSPHERIC_PSI
 
 
 def surge_pressure_estimate(

@@ -4,7 +4,7 @@ Run with::
 
     streamlit run app/streamlit_app.py
 
-or double-click ``Launch Kill Planner.bat``.
+or double-click ``scripts/windows/Launch Kill Planner.bat``.
 
 Two pages:
 

@@ -336,7 +336,6 @@ class TestTheKillSheetIsTheirs:
     def test_a_heavier_shut_in_gives_a_heavier_kill_weight(self):
         """The consequence a student should feel: a slow shut-in costs mud."""
         from wellcontrol.sim import Session
-        from wellcontrol.units import PSI_PER_PPG_FT
 
         session = Session.for_configuration(start="drilling")
         sim = session.simulator

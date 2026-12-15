@@ -26,7 +26,7 @@ are holding 400 psi on it teaches them what a plugged choke feels like.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 

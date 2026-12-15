@@ -21,9 +21,14 @@ import json
 import numpy as np
 import pandas as pd
 
-tally = pd.read_csv("/home/claude/wc/pipe_tally.csv")
-srv = pd.read_csv("/home/claude/wc/directional_survey.csv")
-S = json.load(open("/home/claude/wc/summary.json"))
+from pathlib import Path
+
+# Inputs and outputs live next to this folder (test_data/second_source/).
+OUT = Path(__file__).resolve().parent.parent
+
+tally = pd.read_csv(str(OUT / "pipe_tally.csv"))
+srv = pd.read_csv(str(OUT / "directional_survey.csv"))
+S = json.load(open(str(OUT / "summary.json")))
 
 TD = S["Bit_Depth_MD_ft"]
 SHOE_MD = S["Intermediate_Shoe_MD_ft"]
@@ -204,7 +209,7 @@ grid = sorted(set([round(x, 6) for x in np.arange(0, V_STR + V_ANN, 2.0)] +
 prof = pd.DataFrame([state(v) for v in grid])
 diag = prof[["_vol_closure", "_p_bit"]]
 prof = prof.drop(columns=["_vol_closure", "_p_bit"])
-prof.to_csv("/home/claude/wc/circulating_profile.csv", index=False)
+prof.to_csv(str(OUT / "circulating_profile.csv"), index=False)
 
 peak_shoe = prof.loc[prof.Shoe_Pressure_psi.idxmax()]
 peak_choke = prof.loc[prof.Choke_Pressure_psi.idxmax()]
@@ -268,5 +273,5 @@ json.dump(dict(
     shoe_margin_at_peak_psi=round(FORM_P_SHOE - float(peak_shoe.Shoe_Pressure_psi)),
     max_dpp_schedule_deviation_psi=round(
         float((prof.DPP_Rigorous_psi - prof.DPP_Conventional_psi).abs().max()), 1),
-), open("/home/claude/wc/circulating_summary.json", "w"), indent=2)
+), open(str(OUT / "circulating_summary.json"), "w"), indent=2)
 print("\nwrote circulating_profile.csv  (%d rows)" % len(prof))

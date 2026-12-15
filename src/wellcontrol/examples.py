@@ -21,7 +21,7 @@ from .rheology import BinghamPlastic
 from .subsea import SubseaGeometry
 from .survey import Survey
 from .tolerance import KickTolerance, frac_gradient_from_leak_off
-from .wellconfig import BOPLocation, Trajectory, WellConfiguration
+from .wellconfig import WellConfiguration
 
 
 # --------------------------------------------------------------------------
@@ -320,7 +320,6 @@ def well_state(configuration: WellConfiguration, bit_off_bottom_ft: float = 0.0)
         bit_off_bottom_ft: Pull the bit up by this much. Needed for the
             Stripping method, which only applies off bottom.
     """
-    from .methods.base import WellState
 
     state = _well_state(configuration)
     if bit_off_bottom_ft > 0:

@@ -30,6 +30,7 @@ clock: the simulation must not jump when the machine's clock is adjusted.
 
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -40,6 +41,8 @@ from .. import examples
 from ..wellconfig import BOPLocation, Trajectory, WellConfiguration
 from .assessment import Assessment, EventKind, Severity, Standard, clock
 from .engine import Simulator, StartState
+
+log = logging.getLogger("wellcontrol.sim")
 from .flowpath import ValveState
 
 #: Simulated seconds a single advance may cover, however long the gap was.
@@ -963,12 +966,21 @@ class SessionStore:
     machine; persistence is a stage 5 problem alongside the scenario library.
     """
 
-    def __init__(self, max_sessions: int | None = None) -> None:
+    def __init__(
+        self, max_sessions: int | None = None, max_per_owner: int | None = None
+    ) -> None:
         self._sessions: dict[str, Session] = {}
+        self._owners: dict[str, str] = {}
         # None means unlimited, which is right on a classroom machine. A
         # public demo caps it: every session holds a whole simulator in
         # memory, and anonymous visitors can create them without limit.
         self.max_sessions = max_sessions
+        # Without a per-owner cap, one visitor creating sessions in a loop
+        # evicts everyone else's. With it, they only evict their own.
+        self.max_per_owner = max_per_owner
+        #: Called with a session id whenever a session leaves the store, so
+        #: anything keyed on it (a crew room) goes with it.
+        self.on_remove: list = []
 
     def create(
         self,
@@ -978,6 +990,7 @@ class SessionStore:
         well_name: str | None = None,
         complication: str | None = None,
         date: str | None = None,
+        owner: str | None = None,
         **kwargs,
     ) -> Session:
         session = (
@@ -996,12 +1009,26 @@ class SessionStore:
             session.complication = complication
         if date:
             session.created_at = date
+        if owner is not None and self.max_per_owner is not None:
+            mine = [sid for sid, who in self._owners.items() if who == owner and sid in self._sessions]
+            while len(mine) >= self.max_per_owner:
+                self._remove(mine.pop(0), "owner limit")
         if self.max_sessions is not None:
             # Dicts keep insertion order, so the first key is the oldest.
             while len(self._sessions) >= self.max_sessions:
-                self._sessions.pop(next(iter(self._sessions)))
+                self._remove(next(iter(self._sessions)), "store limit")
         self._sessions[session.session_id] = session
+        if owner is not None:
+            self._owners[session.session_id] = owner
+        log.info("session created %s (%d live)", session.session_id, len(self._sessions))
         return session
+
+    def _remove(self, session_id: str, reason: str) -> None:
+        self._sessions.pop(session_id, None)
+        self._owners.pop(session_id, None)
+        log.info("session removed %s (%s)", session_id, reason)
+        for callback in self.on_remove:
+            callback(session_id)
 
     def list(self) -> list[Session]:
         """All active sessions in store."""
@@ -1047,7 +1074,7 @@ class SessionStore:
         return self._sessions[session_id]
 
     def drop(self, session_id: str) -> None:
-        self._sessions.pop(session_id, None)
+        self._remove(session_id, "ended")
 
     def __len__(self) -> int:
         return len(self._sessions)

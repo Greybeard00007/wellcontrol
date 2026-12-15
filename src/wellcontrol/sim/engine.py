@@ -50,7 +50,7 @@ from enum import Enum
 
 from ..hydrostatics import expanded_gas_density
 from ..methods.base import FluidColumn, WellState, Zone
-from ..units import PSI_PER_PPG_FT, psi_to_psia
+from ..units import ATMOSPHERIC_PSI, psi_to_psia
 from .assessment import (
     Assessment,
     EventKind,
@@ -1635,7 +1635,7 @@ class Simulator:
                     state.influx_volume_bbl = max(0.1, equiv_vol_at_pb * self.swelling_factor)
                 else:
                     # Flash liberation below bubble point
-                    free_frac = (pb - p_psia) / max(1.0, pb - 14.7)
+                    free_frac = (pb - p_psia) / max(1.0, pb - ATMOSPHERIC_PSI)
                     free_frac = max(0.0, min(1.0, free_frac))
                     state.gas_dissolved_fraction = 1.0 - free_frac
                     if free_frac > 0.05 and not state.obm_breakout:

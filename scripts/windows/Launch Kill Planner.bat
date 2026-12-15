@@ -9,7 +9,8 @@ REM  First run takes a minute while it builds the environment. After that
 REM  it starts in a few seconds.
 REM ---------------------------------------------------------------------
 
-cd /d "%~dp0"
+REM  This file lives in scripts\windows; everything runs from the repo root.
+cd /d "%~dp0..\.."
 title Well Control Kill Planner
 
 echo.
