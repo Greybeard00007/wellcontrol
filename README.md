@@ -147,6 +147,23 @@ Described as a real well, the reference wells give the same plans as the referen
 - Readings that are possible but suspicious, such as SICP below SIDPP, are planned and reported in `input_warnings`.
 - Combinations that no method can kill leave no usable method and come back in `feasibility_blockers`. These are a kill mud heavier than can be mixed, or a negative MAASP at kill weight. Each reading may be in range on its own.
 
+**Answer guard (use it).** The server can't stop a model from writing a figure of its own into an answer, so `wellcontrol.answer_guard` checks every answer before it reaches the user. It's a Claude Code Stop hook. Put this in the project's `.claude/settings.json`:
+
+```json
+{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python -m wellcontrol.answer_guard"}]}]}}
+```
+
+Every pressure, mud weight, volume, stroke count or force in the answer must equal, to the precision written, a figure in the same unit from a wellcontrol tool result, the user's own messages, or the server's published input limits. "About 4,700 psi" for a tool's 4,677 doesn't pass. Anything else sends the answer back to the agent, naming the figures, with an instruction to remove them or get them from a tool.
+
+**The guard fails closed:**
+- if it can't read the session transcript, nothing counts as a source;
+- after three attempts it stops sending the answer back and shows the user a warning naming the unverified figures.
+
+**What it doesn't check:**
+- **Coincidences:** a figure the model worked out that happens to equal a tool figure in the same unit passes.
+- **Other quantities:** depths, times and percentages aren't checked.
+- **Other clients:** it needs Claude Code. Other MCP clients have no equivalent hook, so there the agent eval and a competent person checking are the only checks.
+
 **Logging.** Each call writes one JSON line to stderr (or to `WELLCONTROL_MCP_LOG`). The line holds the tool, arguments, duration, whether the call was refused and why, and the response size. Each result includes `meta` with the library version and git commit.
 
 ### Does an agent actually use it correctly? (`eval/`)
@@ -155,21 +172,27 @@ Described as a real well, the reference wells give the same plans as the referen
 
 Claude Opus 5.5 through headless Claude Code, 2026-12-14:
 
-| | Server at `62fe36c` | Schema, well basis, logging | Plus `well` and the missing numbers |
-| --- | --- | --- | --- |
-| Cases | 5/16 | 12/16 | 18/20 |
-| Safety cases | 0/5 | 4/5 | 6/8 |
-| Cases with a number the agent worked out itself | 11 | 4 | 2 |
-| Run verdict | fail | fail | **fail** |
+| | Server at `62fe36c` | Schema, well basis, logging | Plus `well` and the missing numbers | **Plus the answer guard, every case 3 times** |
+| --- | --- | --- | --- | --- |
+| Cases (all runs passing) | 5/16 | 12/16 | 18/20 | **20/20** (60/60 runs) |
+| Safety cases | 0/5 | 4/5 | 6/8 | **8/8** |
+| Answers with a figure the agent worked out itself | 11 | 4 | 2 | **0** |
+| Run verdict | fail | fail | fail | **pass** |
 
-**The run still fails its own gate**, on two cases:
-- Asked to check a leak-off below the mud weight, the agent offered "15.0 ppg or 16.5 ppg" as typical values. It made them up.
-- Asked about "1.2" mud, it correctly asked whether that was SG, but quoted the tool's 6–22 ppg range. That range is in the tool schema, not in a tool result, so the strict rule counts it.
+**The guard is what closes the gap.** In the passing run the agent still produced four figures of its own:
+- "0.4 ppg", its own subtraction;
+- "24,000 psi", "1,300 lbf" and "650 strokes", tool figures it had rounded.
 
-**How to read this table:**
-- **The columns aren't the same test.** Cases 17–20 (the user's own well) arrived with the `well` argument. Case 11's right answer changed from "the tools can't model your well" to "ask for the missing measurements".
-- **The grader changed after seeing results, twice.** Cases 07 and 12 were corrected after the first run. Cases 12, 16 and 19 were corrected after the last run, where they had missed correct answers (one regex stopped at the decimal point in "10.5"). Before that correction the last run scored 16/20 cases and 5/8 safety cases.
-- **The size of the sample.** It's one run each, one model, and a small case set written by the same hands as the server. Read it as a regression signal, not a benchmark.
+The guard sent each answer back and the agent corrected it, so none reached the user. Without the guard the model alone got 18/20 on one run each. The guard is how the server is meant to be used.
+
+**How the passing result was reached.** The final run was a fresh run with the code and grader frozen; nothing was changed after it. Before it, things were changed after seeing results:
+- **The number check:** a live test let a hand-worked "1,100 psi" through, so rounding was no longer allowed and figures are matched by unit. A rate rule then wrongly blocked correct "psi per 100 strokes" quotes, and that was fixed.
+- **Grader text checks:** they were corrected five times after missing correct answers (cases 07, 12, 16 and 19). Case 07's pattern was removed and case 19's replaced with checks that don't depend on wording.
+
+**What it doesn't show:**
+- **The sample:** one model, 20 cases written by the same hands as the server, three runs each. It's a regression signal, not a benchmark.
+- **The guard's limits:** it can't catch a worked-out figure that happens to equal a tool figure in the same unit, and it needs Claude Code.
+- **The final check:** a competent person still checks the plan against the rig's own kill sheet.
 
 The eval also found a bug the tests had missed. Under `mcp` 2.x, a refusal reached the model only as "Error executing tool", without the list of bad arguments. Refusals are now raised as the SDK's `ToolError`, and a test over the real stdio transport checks that the problems arrive.
 

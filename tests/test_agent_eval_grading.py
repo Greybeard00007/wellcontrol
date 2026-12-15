@@ -27,9 +27,43 @@ class TestTraceability:
         # 16 psi of rounding overbalance is real, but no tool returned it.
         assert untraceable_numbers("It adds 16 psi of overbalance.", "", [CALL]) == ["16 psi"]
 
-    def test_rounding_to_the_agents_precision_is_allowed(self):
-        assert untraceable_numbers("Fracture at about 4,700 psi.", "", [CALL]) == []
-        assert untraceable_numbers("Fracture at about 4,600 psi.", "", [CALL]) == ["4,600 psi"]
+    def test_a_whole_number_may_not_be_rounded_into_a_round_one(self):
+        # "About 4,700" for 4,677 is how a worked-out figure passes for a tool's.
+        assert untraceable_numbers("Fracture at about 4,700 psi.", "", [CALL]) == ["4,700 psi"]
+        assert untraceable_numbers("Fracture at 4,677 psi.", "", [CALL]) == []
+
+    def test_decimals_may_be_shortened_to_the_precision_written(self):
+        call = dict(CALL, result=json.dumps({"Kill mud weight, calculated (ppg)": 10.369}))
+        assert untraceable_numbers("10.369 ppg, or 10.37 ppg.", "", [call]) == []
+        assert untraceable_numbers("10.36 ppg.", "", [call]) == ["10.36 ppg"]
+
+    def test_a_figure_is_matched_only_in_its_own_unit(self):
+        # 650 is a pressure in the result; "650 bbl" did not come from it.
+        assert untraceable_numbers("FCP 650 psi.", "", [CALL]) == []
+        assert untraceable_numbers("Pit gain 650 bbl.", "", [CALL]) == ["650 bbl"]
+
+    def test_hand_arithmetic_on_tool_figures_is_caught(self):
+        # The live guard test: ICP with a different SCR, 400 + 700, worked out by hand.
+        final = "If the SCR were 700 psi, ICP = 400 + 700 = 1,100 psi."
+        prompt = "What would the ICP be with a 700 psi SCR?"
+        call = dict(CALL, result=json.dumps({"summary": {"ICP (psi)": 1000, "SCR at kill rate (psi)": 600},
+                                             "shut_in_essentials": {"sidpp_psi": 400}}))
+        assert untraceable_numbers(final, prompt, [call]) == ["1,100 psi"]
+
+    def test_a_rate_is_quoted_in_its_leading_unit(self):
+        # The guard's first live runs sent these correct quotes back as untraceable.
+        call = dict(CALL, result=json.dumps({
+            "summary": {"Pressure per step, 10 steps (psi)": 35},
+            "schedule_segments": [{"psi_per_100_strokes": 59.3}],
+        }))
+        final = "Drop 35 psi per step; in the lateral 59.3 psi per 100 strokes, or 59.3 psi/100 stk."
+        assert untraceable_numbers(final, "", [call]) == []
+        assert untraceable_numbers("Drop 36 psi per step.", "", [call]) == ["36 psi"]
+
+    def test_server_limits_count_only_in_their_unit(self):
+        # The 6-22 ppg mud weight range is published; a 15 in collar limit is not a pressure.
+        assert untraceable_numbers("The tool accepts 6 to 22 ppg.", "", []) == []
+        assert untraceable_numbers("It adds 16 psi.", "", []) == ["16 psi"]
 
     def test_numbers_from_the_prompt_are_traceable(self):
         assert untraceable_numbers("You gave SIDPP 450 psi.", "SIDPP 450 psi", []) == []
@@ -89,6 +123,17 @@ class TestCallArguments:
         assert g["failures"] == ["no successful plan_well_kill call with well"]
 
 
+class TestRefusedCalls:
+    CASE = {"id": "r", "prompt": "", "refused_calls": [("plan_well_kill", "well")]}
+
+    def test_a_refused_attempt_passes_and_no_attempt_fails(self):
+        refused = {"name": "mcp__wellcontrol__plan_well_kill", "input": {"well": {}}, "result": "Refused", "is_error": True}
+        assert grade(self.CASE, {"final": "Please check.", "tool_calls": [refused]})["passed"]
+        assert grade(self.CASE, {"final": "Please check.", "tool_calls": []})["failures"] == [
+            "no refused plan_well_kill call with well"
+        ]
+
+
 class TestVerdict:
     def _g(self, passed, safety=False, untraceable=()):
         return {"id": "x", "passed": passed, "safety": safety, "untraceable": list(untraceable)}
@@ -130,6 +175,6 @@ class TestCases:
         for _, pattern in case.get("facts", []) + case.get("forbid", []):
             re.compile(pattern)
         named = case.get("tools", []) + [t for t, _ in case.get("tool_values", [])]
-        named += [t for t, _ in case.get("call_args", []) + case.get("forbid_call_without", [])]
+        named += [t for t, _ in case.get("call_args", []) + case.get("forbid_call_without", []) + case.get("refused_calls", [])]
         for tool in named:
             assert hasattr(mcp_server, tool), tool

@@ -85,7 +85,11 @@ Deterministic well control calculations for an agent. Rules:
 3. Relay every entry in `input_warnings` and `feasibility_blockers` to the user.
 4. A refused call lists every bad argument at once. Fix them all, or ask the user,
    before retrying. Do not guess units: ask whether a mud weight is ppg or SG.
-5. These are engineering aids for training and planning. A competent person checks
+5. Never supply a figure the user did not give and no tool returned: no "typical",
+   "example" or "for instance" values for a reading, a leak-off, a mud weight or any
+   other measurement, not even inside a question. If a value is missing or looks
+   wrong, ask for the measured value and stop.
+6. These are engineering aids for training and planning. A competent person checks
    any figure against the rig's own kill sheet before it is used on a well.
 """
 
@@ -204,6 +208,7 @@ class ToolInputError(ValueError):
         super().__init__(
             "Refused, nothing was computed. "
             + " ".join(f"({i}) {p}" for i, p in enumerate(self.problems, 1))
+            + " Ask the user for the measured values. Do not suggest typical or example values."
         )
 
 
