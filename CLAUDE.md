@@ -337,6 +337,7 @@ A related resolution trap: **peak casing pressure is a sharp cusp**, reached as 
 
 ## Where this is up to
 
+- **Refactoring the engine**: run `scripts/sim_fingerprint.py` before and after; identical output means every scenario is bit-identical. `step` is a sequence of named phases whose order is load-bearing.
 - **Simulator**: **all five stages done** — headless engine, lineup, validation, event log and assessment, all ten screens on FastAPI (`driller`, `choke`, `edr`, `bop`, `manifolds`, `pits`, `well`, `sheet`, `debrief`, `guide`), the full drilling → kick → detection → shut-in sequence, every kill method operable rather than merely planned (Driller's, Wait and Weight, Volumetric, Bullheading, Lube and Bleed, Reverse Circulation, Stripping), and a scenario library with fault injection. **UI: Modern Industrial Cyber-Rig Workstation** — dark titanium/slate theme (`#0b0f17`), responsive dark scrollbars, decoupling the orange remote choke console face from modern cyber screens (`bop`, `manifolds`, `pits`, `edr`). Fast, self-contained single-page architecture without external CDNs.
 - **Open question**: the stripping migration allowance, where the planner and the simulator disagree by about 4×. Written up under *Stripping* below; nothing has been changed on the strength of it.
 - **Importers**: done and validated against real-shaped files in `test_data/`, with an independent answer key. See *Importing real geometry* below.
