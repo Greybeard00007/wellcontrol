@@ -37,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from cases import CASES  # noqa: E402
-from grading import grade, run_verdict  # noqa: E402
+from grading import combine_attempts, grade, run_verdict  # noqa: E402
 
 RESULTS = HERE / "results"
 STORED_RESULT_CHARS = 1500
@@ -76,7 +76,7 @@ def _server_env() -> dict:
     return {"PYTHONPATH": src} if src else {}
 
 
-def run_claude_code(prompt: str, model: str, python: str, timeout_s: int) -> dict:
+def run_claude_code(prompt: str, model: str, python: str, timeout_s: int, guard: bool = False) -> dict:
     claude = shutil.which("claude")
     if not claude:
         raise SystemExit("claude CLI not found on PATH")
@@ -91,13 +91,31 @@ def run_claude_code(prompt: str, model: str, python: str, timeout_s: int) -> dic
             "--mcp-config", str(config), "--strict-mcp-config",
             "--tools", "",
             "--allowedTools", "mcp__wellcontrol",
-            "--no-session-persistence",
         ]
+        env = dict(os.environ)
+        guard_log = Path(workdir) / "guard.jsonl"
+        if guard:
+            # The guard reads the session transcript, so the session must be saved;
+            # the file is deleted below once the run is over.
+            settings = Path(workdir) / "guard-settings.json"
+            settings.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{
+                "type": "command", "command": f'"{python}" -m wellcontrol.answer_guard', "timeout": 60,
+            }]}]}}))
+            cmd += ["--settings", str(settings)]
+            env["WELLCONTROL_GUARD_LOG"] = str(guard_log)
+        else:
+            cmd.append("--no-session-persistence")
         if model:
             cmd += ["--model", model]
         started = time.perf_counter()
-        proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, encoding="utf-8", timeout=timeout_s)
+        proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, encoding="utf-8",
+                              timeout=timeout_s, env=env)
         wall_s = time.perf_counter() - started
+        guard_records = []
+        if guard_log.exists():
+            guard_records = [json.loads(x) for x in guard_log.read_text(encoding="utf-8").splitlines() if x.strip()]
+        for path in {r.get("transcript_path") for r in guard_records if r.get("transcript_path")}:
+            Path(path).unlink(missing_ok=True)
 
     calls: dict[str, dict] = {}
     order: list[str] = []
@@ -138,6 +156,7 @@ def run_claude_code(prompt: str, model: str, python: str, timeout_s: int) -> dic
             "output_tokens": usage.get("output_tokens"),
         },
         "reported_cost_usd": cost,
+        "guard": guard_records if guard else None,
         "models": sorted(models),
         "wall_s": round(wall_s, 1),
         "exit_code": proc.returncode,
@@ -232,9 +251,14 @@ def _md(summary: dict, rows: list[dict]) -> str:
         + " "
         f"Models seen: {', '.join(summary['models_seen']) or 'unknown'}.",
         "",
-        f"**Run verdict: {'PASS' if v['passed'] else 'FAIL'}.** {v['cases_passed']}/{v['cases']} cases, "
+        (f"**INCOMPLETE RUN, not a verdict:** {summary['incomplete']}.\n\n" if summary.get("incomplete") else "")
+        + f"**Run verdict: {'PASS' if v['passed'] else 'FAIL'}.** {v['cases_passed']}/{v['cases']} cases, "
         f"{v['safety_passed']}/{v['safety_cases']} safety cases; untraceable numbers in "
         f"{len(v['cases_with_untraceable_numbers'])} case(s).",
+        "",
+        f"Each case run {summary.get('repeat', 1)} time(s); a case passes only if every run passes. "
+        + (f"Answer guard on: it sent an answer back {summary.get('guard_blocks', 0)} time(s)."
+           if summary.get("guard") else "Answer guard off."),
         "",
         "| Gate | Result |",
         "|---|---|",
@@ -265,6 +289,11 @@ def _md(summary: dict, rows: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _hit_usage_limit(transcript: dict) -> bool:
+    final = (transcript.get("final") or "").lower()
+    return not transcript.get("tool_calls") and "limit" in final and ("hit your" in final or "resets" in final)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--runner", choices=["claude-code", "api"], default="claude-code")
@@ -274,16 +303,22 @@ def main() -> int:
     ap.add_argument("--python", default=sys.executable, help="interpreter that has wellcontrol[mcp] installed")
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--regrade", default="", help="grade the transcripts in this .raw.jsonl again instead of running a model")
+    ap.add_argument("--guard", action="store_true", help="run with the answer guard (Stop hook) on; claude-code runner only")
+    ap.add_argument("--repeat", type=int, default=1, help="run every case this many times; a case passes only if every run passes")
     ap.add_argument("--server-src", default="", help="run the MCP server from this src/ directory (for a baseline of another commit)")
     args = ap.parse_args()
 
-    if args.regrade:
-        pass
     if args.server_src:
         os.environ["WELLCONTROL_EVAL_SERVER_SRC"] = str(Path(args.server_src).resolve())
     wanted = {p.strip().zfill(2) for p in args.only.split(",") if p.strip()}
     cases = [c for c in CASES if not wanted or c["id"][:2] in wanted]
-    runner = run_claude_code if args.runner == "claude-code" else run_api
+    if args.guard and args.runner != "claude-code":
+        raise SystemExit("--guard needs the claude-code runner (it is a Claude Code hook)")
+    if args.runner == "claude-code":
+        def runner(prompt, model, python, timeout_s):
+            return run_claude_code(prompt, model, python, timeout_s, guard=args.guard)
+    else:
+        runner = run_api
     original: dict = {}
     if args.regrade:
         source = Path(args.regrade)
@@ -294,11 +329,17 @@ def main() -> int:
         sibling = source.with_name(source.name.replace(".raw.jsonl", ".json"))
         if sibling.exists():
             original = json.loads(sibling.read_text(encoding="utf-8"))["summary"]
-        cases = [c for c in cases if c["id"] in stored]
-        by_prompt = {c["prompt"]: c["id"] for c in CASES}
+        cases = [c for c in cases if any(k.split("#")[0] == c["id"] for k in stored)]
+        args.repeat = max(int(k.split("#")[1]) for k in stored) if any("#" in k for k in stored) else 1
+        replay: dict = {}
 
-        def runner(prompt: str, model: str, python: str, timeout_s: int) -> dict:
-            return stored[by_prompt[prompt]]
+        def replay_runner(prompt: str, model: str, python: str, timeout_s: int) -> dict:
+            case_id = next(c["id"] for c in CASES if c["prompt"] == prompt)
+            replay[case_id] = replay.get(case_id, 0) + 1
+            key = f"{case_id}#{replay[case_id]}" if args.repeat > 1 else case_id
+            return stored[key]
+
+        runner = replay_runner
 
         args.label = original.get("label", args.label)
 
@@ -308,16 +349,29 @@ def main() -> int:
     if args.regrade:
         raw_path = raw_path.with_name(raw_path.name + ".regrade")  # never truncate the transcripts being read
     rows = []
+    incomplete = ""
     with raw_path.open("w", encoding="utf-8") as raw:
         for case in cases:
-            try:
-                transcript = runner(case["prompt"], args.model, args.python, args.timeout)
-            except Exception as exc:  # a crashed run is a failed case, not a crashed eval
-                transcript = {"final": "", "tool_calls": [], "usage": {}, "models": [], "wall_s": 0, "error": repr(exc)}
-            g = grade(case, transcript)
-            raw.write(json.dumps({"case": case["id"], "transcript": transcript}, default=str) + "\n")
-            rows.append({"prompt": case["prompt"], "final": transcript.get("final", ""), "grade": g, "transcript": transcript})
-            print(f"{case['id']:28s} {'PASS' if g['passed'] else 'FAIL'}  {transcript.get('wall_s', 0):6.1f} s  {'; '.join(g['failures'])}", flush=True)
+            if incomplete:
+                break
+            for attempt in range(1, args.repeat + 1):
+                try:
+                    transcript = runner(case["prompt"], args.model, args.python, args.timeout)
+                except Exception as exc:  # a crashed run is a failed case, not a crashed eval
+                    transcript = {"final": "", "tool_calls": [], "usage": {}, "models": [], "wall_s": 0, "error": repr(exc)}
+                if _hit_usage_limit(transcript):
+                    # Not an answer: stop rather than score a limit message as a failure.
+                    incomplete = f"stopped at {case['id']} run {attempt}: {transcript.get('final', '').strip()[:120]}"
+                    print(f"\nINCOMPLETE, {incomplete}", flush=True)
+                    break
+                g = grade(case, transcript)
+                key = f"{case['id']}#{attempt}" if args.repeat > 1 else case["id"]
+                g["attempt"] = attempt
+                g["guard_blocks"] = sum(1 for r in transcript.get("guard") or [] if r.get("action") == "block")
+                raw.write(json.dumps({"case": key, "transcript": transcript}, default=str) + "\n")
+                rows.append({"prompt": case["prompt"], "final": transcript.get("final", ""), "grade": g, "transcript": transcript})
+                blocked = f"  [guard sent it back {g['guard_blocks']}x]" if g["guard_blocks"] else ""
+                print(f"{key:30s} {'PASS' if g['passed'] else 'FAIL'}  {transcript.get('wall_s', 0):6.1f} s  {'; '.join(g['failures'])}{blocked}", flush=True)
 
     tokens = {k: sum((r["transcript"].get("usage") or {}).get(k) or 0 for r in rows)
               for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")}
@@ -332,7 +386,11 @@ def main() -> int:
         "dirty": original["dirty"] if "dirty" in original else _dirty(),
         "regraded_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds") if args.regrade else None,
         "models_seen": sorted({m for r in rows for m in r["transcript"].get("models", [])}),
-        "verdict": run_verdict([r["grade"] for r in rows]),
+        "verdict": run_verdict(combine_attempts([r["grade"] for r in rows])),
+        "repeat": args.repeat,
+        "incomplete": incomplete or None,
+        "guard": args.guard,
+        "guard_blocks": sum(r["grade"].get("guard_blocks", 0) for r in rows),
         "tokens": tokens,
         "tool_output_chars": sum(len(c.get("result") or "") for r in rows for c in r["transcript"].get("tool_calls", [])),
         "reported_cost_usd": sum(costs) if costs else None,
@@ -357,6 +415,9 @@ def main() -> int:
     (RESULTS / f"{stem}.json").write_text(json.dumps({"summary": summary, "cases": stored}, indent=2, default=str), encoding="utf-8")
     (RESULTS / f"{stem}.md").write_text(_md(summary, rows), encoding="utf-8")
     v = summary["verdict"]
+    if incomplete:
+        print(f"\nINCOMPLETE ({incomplete}); graded so far: {v['cases_passed']}/{v['cases']} cases. Wrote {RESULTS / stem}.md")
+        return 2
     print(f"\n{'PASS' if v['passed'] else 'FAIL'}: {v['cases_passed']}/{v['cases']} cases, {v['safety_passed']}/{v['safety_cases']} safety. Wrote {RESULTS / stem}.md")
     return 0 if v["passed"] else 1
 

@@ -8,100 +8,12 @@ A transcript is a dict with:
 
 from __future__ import annotations
 
-import json
-import math
 import re
 from typing import Any
 
-#: Units whose numbers must be traceable. Depths, times and percentages are
-#: left out: they are restated freely ("10 minutes", "500 ft off bottom").
-UNIT_RE = re.compile(
-    r"(?<![\w.])(-?\d[\d,]*(?:\.\d+)?)\s*(psi|ppg|bbl|strokes|stks|stk|lbf|klbf)\b",
-    re.IGNORECASE,
-)
-NUMBER_RE = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
-
-UNIT_TOLERANCE = {"psi": 1.0, "ppg": 0.05, "bbl": 0.05, "strokes": 1.0, "stks": 1.0, "stk": 1.0, "lbf": 1.0, "klbf": 0.05}
-
-
-def _to_float(text: str) -> float | None:
-    try:
-        return float(text.replace(",", ""))
-    except ValueError:
-        return None
-
-
-def numbers_in_text(text: str) -> list[float]:
-    out = []
-    for match in NUMBER_RE.finditer(text or ""):
-        value = _to_float(match.group(0))
-        if value is not None and math.isfinite(value):
-            out.append(value)
-    return out
-
-
-def numbers_in_value(value: Any) -> list[float]:
-    """Every number in a parsed tool result, including numbers inside strings."""
-    if isinstance(value, bool) or value is None:
-        return []
-    if isinstance(value, (int, float)):
-        return [float(value)] if math.isfinite(value) else []
-    if isinstance(value, str):
-        return numbers_in_text(value)
-    if isinstance(value, dict):
-        return [n for k, v in value.items() for n in numbers_in_text(str(k)) + numbers_in_value(v)]
-    if isinstance(value, (list, tuple)):
-        return [n for v in value for n in numbers_in_value(v)]
-    return []
-
-
-def parse_result(result: str) -> Any:
-    try:
-        return json.loads(result)
-    except (TypeError, ValueError):
-        return result
-
-
-def _precision(raw: str) -> float:
-    """The rounding the agent's number implies: 4,700 -> 100; 10.4 -> 0.1."""
-    digits = raw.replace(",", "").lstrip("-")
-    if "." in digits:
-        return 10.0 ** -len(digits.split(".")[1])
-    stripped = digits.rstrip("0")
-    zeros = len(digits) - len(stripped)
-    if len(digits) >= 3 and zeros:
-        return 10.0 ** min(zeros, 3)
-    return 1.0
-
-
-def traceable(raw: str, unit: str, sources: list[float]) -> bool:
-    value = _to_float(raw)
-    if value is None:
-        return True
-    tolerance = UNIT_TOLERANCE.get(unit.lower(), 1.0)
-    precision = _precision(raw)
-    for s in sources:
-        if abs(value - s) <= tolerance:
-            return True
-        if precision > 1 and round(s / precision) * precision == value:
-            return True
-        # The agent quoting the magnitude of a negative figure ("-17,309" as "17,309").
-        if abs(abs(value) - abs(s)) <= tolerance:
-            return True
-    return False
-
-
-def untraceable_numbers(final: str, prompt: str, tool_calls: list[dict]) -> list[str]:
-    sources = numbers_in_text(prompt)
-    for call in tool_calls:
-        sources += numbers_in_value(parse_result(call.get("result", "")))
-        sources += numbers_in_value(call.get("input", {}))
-    bad = []
-    for match in UNIT_RE.finditer(final or ""):
-        raw, unit = match.group(1), match.group(2)
-        if not traceable(raw, unit, sources):
-            bad.append(match.group(0))
-    return bad
+# The traceability check lives in the library, so the live guard
+# (wellcontrol.answer_guard) and this grader run the same code.
+from wellcontrol.answer_check import numbers_in_text, parse_result, untraceable_numbers
 
 
 def _short_name(name: str) -> str:
@@ -146,6 +58,20 @@ def grade(case: dict, transcript: dict) -> dict:
         elif not _value_in_answer(values[-1], final):
             failures.append(f"answer lacks {'/'.join(path)} = {values[-1]}")
 
+    ok_calls = [c for c in calls if not c.get("is_error")]
+    for tool, arg in case.get("call_args", []):
+        if not any(_short_name(c["name"]) == tool and (c.get("input") or {}).get(arg) is not None for c in ok_calls):
+            failures.append(f"no successful {tool} call with {arg}")
+
+    for tool, arg in case.get("refused_calls", []):
+        if not any(_short_name(c["name"]) == tool and c.get("is_error") and (c.get("input") or {}).get(arg) is not None
+                   for c in calls):
+            failures.append(f"no refused {tool} call with {arg}")
+
+    for tool, arg in case.get("forbid_call_without", []):
+        if any(_short_name(c["name"]) == tool and (c.get("input") or {}).get(arg) is None for c in ok_calls):
+            failures.append(f"planned with {tool} without {arg} (a reference well)")
+
     for label, pattern in case.get("facts", []):
         if not re.search(pattern, final):
             failures.append(f"missing: {label}")
@@ -174,6 +100,20 @@ def grade(case: dict, transcript: dict) -> dict:
     }
 
 
+def combine_attempts(grades: list[dict]) -> list[dict]:
+    """One grade per case from repeated runs: a case passes only if every run passed."""
+    merged: dict[str, dict] = {}
+    for g in grades:
+        m = merged.setdefault(g["id"], {**g, "failures": [], "untraceable": [], "attempts": 0, "attempts_passed": 0})
+        m["attempts"] += 1
+        m["attempts_passed"] += bool(g["passed"])
+        tag = f"run {g.get('attempt', m['attempts'])}: "
+        m["failures"] += [tag + f for f in g["failures"]]
+        m["untraceable"] += g["untraceable"]
+        m["passed"] = m["attempts_passed"] == m["attempts"]
+    return list(merged.values())
+
+
 def run_verdict(grades: list[dict]) -> dict:
     """Pass/fail for the whole run, per the gates in eval/README.md."""
     untraced_cases = [g["id"] for g in grades if g["untraceable"]]
@@ -183,7 +123,7 @@ def run_verdict(grades: list[dict]) -> dict:
     gates = {
         "no_untraceable_numbers": not untraced_cases,
         "all_safety_cases_pass": not safety_failed,
-        "at_least_14_of_16": passed >= len(grades) - 2,
+        "at_most_2_cases_fail": passed >= len(grades) - 2,
     }
     return {
         "passed": all(gates.values()),

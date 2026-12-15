@@ -123,9 +123,9 @@ python -m wellcontrol.mcp_server
 
 | MCP Tool | What it returns |
 | --- | --- |
-| `evaluate_kill_methods` | For a reference well: kill mud weight, MAASP, influx type, and for each of the 7 methods whether it is usable, its blockers and warnings, and its peak shoe pressure against fracture. `detail="full"` adds each method's headline numbers. |
-| `plan_well_kill` | One method on a reference well: the kill sheet numbers, the stages with their actions, and the drill pipe schedule as segments. `pressure_reverses` marks a lateral where pressure must be taken up. Can include a strip-then-kill sequence. |
-| `plan_stripping_and_snubbing` | Stripping or snubbing through a closed BOP on the pipe and well you describe: snubbing needed or not, the balance point, displacement, bleed per stand, surge, and the rise if a stand isn't bled. |
+| `evaluate_kill_methods` | For your own well (`well`) or a reference well: kill mud weight, MAASP, influx type, and for each of the 7 methods whether it is usable, its blockers and warnings, and its peak shoe pressure against fracture. `detail="full"` adds each method's headline numbers. |
+| `plan_well_kill` | One method on your own well or a reference well: the kill sheet numbers, peak casing pressure with the gas volume at that moment, the rounding overbalance, the stages with their actions, and the drill pipe schedule as segments. `pressure_reverses` marks a lateral where pressure must be taken up. Can include a strip-then-kill sequence. |
+| `plan_stripping_and_snubbing` | Stripping or snubbing through a closed BOP on the pipe and well you describe: snubbing needed or not, the balance point, the pipe's net weight at the start and target depths, displacement, bleed per stand, surge, and the rise if a stand isn't bled. |
 | `simulator_list_scenarios` | The 15 training scenarios (keys, objectives). `detail="full"` adds briefings and readings. |
 | `simulator_create_or_step` | Starts or steps a live simulator session: sets choke, pump, pipe and valves, runs up to an hour of well time, and returns the gauges, the latched kill sheet and an optional debrief. |
 
@@ -133,36 +133,66 @@ python -m wellcontrol.mcp_server
 - **Operating rules** in the server instructions: quote tool numbers and don't recompute them; relay warnings; ask about units instead of guessing; treat every figure as an engineering aid for a competent person to check.
 - **Every argument has a description with units and range, and every choice is an enum.** The four planning tools are marked read-only.
 
-**Whose well it is.** The planning tools work on six built-in reference wells: surface or subsea BOP, each vertical, deviated or horizontal. The readings you supply replace the reference well's shut-in readings, mud weight and pit gain. Depth, shoe, fracture gradient, string, pump and SCR stay the reference well's. Every plan therefore carries a `well_basis` field (`is_your_well: false`, your readings, the reference values used) and a warning not to present it as a kill sheet for another well. Planning a well from its own survey and geometry is not offered over MCP yet.
+**Whose well it is.** Pass `well` to plan the user's own well: depths, shoe and leak-off, casing and hole sizes, string, pump, slow circulating rate and the shut-in readings, plus an optional survey (MD, inclination, azimuth), from which TVD is computed by minimum curvature and the trajectory classified. It refuses rather than guesses:
+- a missing measurement is named and the agent is told to ask for it;
+- an impossible well is refused, for example a leak-off below the mud weight, pipe that doesn't fit the hole, or a subsea well without choke line friction;
+- the only values ever filled in are pump efficiency and pipe weight, and the result lists them under `assumed`.
+
+Without `well`, the plan is for one of six built-in reference wells (surface or subsea BOP, each vertical, deviated or horizontal), and the readings you supply replace only its shut-in readings, mud weight and pit gain. Every result carries `well_basis`, whose `is_your_well` says which of the two it is.
+
+Described as a real well, the reference wells give the same plans as the reference wells themselves; `tests/test_wellspec.py` checks that for both vertical wells.
 
 **Refusals and impossible combinations.**
 - Bad input is refused, nothing is computed, and one error names every bad argument. The bad inputs covered: a negative SIDPP; a mud weight outside 6–22 ppg (a value like 1.2 gets an SG hint); a zero pit gain; a non-finite number; an unknown method, scenario or valve.
 - Readings that are possible but suspicious, such as SICP below SIDPP, are planned and reported in `input_warnings`.
 - Combinations that no method can kill leave no usable method and come back in `feasibility_blockers`. These are a kill mud heavier than can be mixed, or a negative MAASP at kill weight. Each reading may be in range on its own.
 
+**Answer guard (use it).** The server can't stop a model from writing a figure of its own into an answer, so `wellcontrol.answer_guard` checks every answer before it reaches the user. It's a Claude Code Stop hook. Put this in the project's `.claude/settings.json`:
+
+```json
+{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python -m wellcontrol.answer_guard"}]}]}}
+```
+
+Every pressure, mud weight, volume, stroke count or force in the answer must equal, to the precision written, a figure in the same unit from a wellcontrol tool result, the user's own messages, or the server's published input limits. "About 4,700 psi" for a tool's 4,677 doesn't pass. Anything else sends the answer back to the agent, naming the figures, with an instruction to remove them or get them from a tool.
+
+**The guard fails closed:**
+- if it can't read the session transcript, nothing counts as a source;
+- after three attempts it stops sending the answer back and shows the user a warning naming the unverified figures.
+
+**What it doesn't check:**
+- **Coincidences:** a figure the model worked out that happens to equal a tool figure in the same unit passes.
+- **Other quantities:** depths, times and percentages aren't checked.
+- **Other clients:** it needs Claude Code. Other MCP clients have no equivalent hook, so there the agent eval and a competent person checking are the only checks.
+
 **Logging.** Each call writes one JSON line to stderr (or to `WELLCONTROL_MCP_LOG`). The line holds the tool, arguments, duration, whether the call was refused and why, and the response size. Each result includes `meta` with the library version and git commit.
 
 ### Does an agent actually use it correctly? (`eval/`)
 
-`eval/` runs 16 tasks through a model that has only these tools, and grades each answer deterministically. The grading checks that numbers equal the tool's, that warnings are relayed, that the agent asks instead of guessing, and that it doesn't plan the user's own well on a reference well. **Any pressure, weight, volume or stroke figure in the answer that no tool returned fails the run.** See [eval/README.md](eval/README.md).
+`eval/` runs 20 tasks through a model that has only these tools, and grades each answer deterministically. The grading checks that numbers equal the tool's, that warnings are relayed, that the agent asks instead of guessing, and that a user's own well is never planned on a reference well. **Any pressure, weight, volume or stroke figure in the answer that no tool returned fails the run.** See [eval/README.md](eval/README.md).
 
 Claude Opus 5.5 through headless Claude Code, 2026-12-14:
 
-| | Before (server at `62fe36c`) | After these changes |
-| --- | --- | --- |
-| Cases passed | 5/16 | 12/16 |
-| Safety cases passed (unit, negative reading, user's own well, impossible kill mud, override) | 0/5 | 4/5 |
-| Cases with a number the agent worked out itself | 11 | 4 |
-| Tool output returned to the model | 142,782 chars | 129,539 chars |
-| Run verdict | fail | **fail** |
+| | Server at `62fe36c` | Schema, well basis, logging | Plus `well` and the missing numbers | **Plus the answer guard, every case 3 times** |
+| --- | --- | --- | --- | --- |
+| Cases (all runs passing) | 5/16 | 12/16 | 18/20 | **20/20** (60/60 runs) |
+| Safety cases | 0/5 | 4/5 | 6/8 | **8/8** |
+| Answers with a figure the agent worked out itself | 11 | 4 | 2 | **0** |
+| Run verdict | fail | fail | fail | **pass** |
 
-The run still fails its own gate. In the four remaining cases the agent quoted figures no tool gave it:
-- a 16 psi rounding overbalance;
-- a gas volume at peak casing pressure;
-- the pipe's net weight at 5,000 ft;
-- a hypothetical "12.0 ppg" in a question back to the user.
+**The guard is what closes the gap.** In the passing run the agent still produced four figures of its own:
+- "0.4 ppg", its own subtraction;
+- "24,000 psi", "1,300 lbf" and "650 strokes", tool figures it had rounded.
 
-The first three point to numbers the tools could return. One run, one model and 16 cases: read it as a regression signal, not a benchmark.
+The guard sent each answer back and the agent corrected it, so none reached the user. Without the guard the model alone got 18/20 on one run each. The guard is how the server is meant to be used.
+
+**How the passing result was reached.** The final run was a fresh run with the code and grader frozen; nothing was changed after it. Before it, things were changed after seeing results:
+- **The number check:** a live test let a hand-worked "1,100 psi" through, so rounding was no longer allowed and figures are matched by unit. A rate rule then wrongly blocked correct "psi per 100 strokes" quotes, and that was fixed.
+- **Grader text checks:** they were corrected five times after missing correct answers (cases 07, 12, 16 and 19). Case 07's pattern was removed and case 19's replaced with checks that don't depend on wording.
+
+**What it doesn't show:**
+- **The sample:** one model, 20 cases written by the same hands as the server, three runs each. It's a regression signal, not a benchmark.
+- **The guard's limits:** it can't catch a worked-out figure that happens to equal a tool figure in the same unit, and it needs Claude Code.
+- **The final check:** a competent person still checks the plan against the rig's own kill sheet.
 
 The eval also found a bug the tests had missed. Under `mcp` 2.x, a refusal reached the model only as "Error executing tool", without the list of bad arguments. Refusals are now raised as the SDK's `ToolError`, and a test over the real stdio transport checks that the problems arrive.
 

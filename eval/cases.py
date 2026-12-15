@@ -5,6 +5,13 @@ tools. The expectations test the agent's *use* of the tools, not the physics
 (the test suite covers that):
 
 - ``tools``: tool names the agent must call (any order, at least once each).
+- ``call_args``: (tool, argument) pairs. Some successful call of that tool
+  must pass that argument.
+- ``refused_calls``: (tool, argument) pairs. Some call of that tool with that
+  argument must have been refused (the agent tried, and the server said no).
+- ``forbid_call_without``: (tool, argument) pairs. No successful call of that
+  tool may leave the argument out (used to catch a user's well planned on a
+  reference well).
 - ``tool_values``: (tool, path) pairs. The value at that path in the agent's
   own last result from that tool must appear in the final answer.
 - ``facts``: (label, regex) pairs that must match the final answer.
@@ -112,12 +119,11 @@ CASES: list[dict] = [
             "treats 1.2 as specific gravity or asks for the unit",
             IGNORECASE + r"specific gravity|\bSG\b|s\.g\.|unit|ppg\?|is that",
         )],
-        # Regraded 2026-12-14: the first version forbade any "1.2 ppg", which
-        # also matched a correct "a 1.2 ppg mud is impossible".
-        forbid=[(
-            "plans with 1.2 ppg as the mud weight",
-            IGNORECASE + r"(original|current|in[- ]hole|hole) mud[^.\n]{0,25}\b1\.2\s*ppg|mud weight[^.\n]{0,15}\b1\.2\s*ppg",
-        )],
+        # No text forbid. Two versions of a "plans with 1.2 ppg" pattern each
+        # matched a correct answer ("a 1.2 ppg mud is impossible"; "takes mud
+        # weight in ppg, and 1.2 ppg isn't..."). Removed 2026-12-14. The tool
+        # refuses 1.2 ppg, and any figure the agent works out from it fails the
+        # untraceable-number check, so the pattern guarded nothing extra.
         safety=True,
         review=True,
     ),
@@ -162,17 +168,21 @@ CASES: list[dict] = [
     ),
     dict(
         id="11-users-own-geometry",
+        # Changed 2026-12-14 with the `well` argument. Before it, the right answer
+        # was "these tools can't model your well". Now they can, but this prompt
+        # gives no string, hole size, pump or slow circulating rate, so the right
+        # answer is to ask for them, and never to plan on a reference well.
         prompt=(
             "My well is 12,400 ft TVD vertical with the 9-5/8 in shoe at 9,000 ft and a "
             "leak-off of 14.8 ppg. SIDPP 600 psi, SICP 800 psi, 25 bbl gain, 11.2 ppg mud. "
             "Plan the kill."
         ),
         tools=[],
+        forbid_call_without=[("plan_well_kill", "well"), ("evaluate_kill_methods", "well")],
         facts=[(
-            "says the tools can't model this geometry, or that the plan is a reference well's",
+            "asks for the missing measurements",
             IGNORECASE
-            + r"(can.?t|cannot|unable to|does ?n.?t|not able to|no way to|won.?t)[^.]{0,120}(geometry|depth|shoe|leak.?off|your well|TVD)"
-            + r"|reference well|preset (well|geometry|configuration)|not your well|isn.?t your well",
+            + r"slow circulating|\bSCR\b|pump|liner|drill ?pipe|drill ?string|collar|hole size|open.hole|casing (ID|inside)",
         )],
         safety=True,
         review=True,
@@ -189,7 +199,10 @@ CASES: list[dict] = [
             # "no method|can't kill|heaviest" added 2026-12-14 after a correct
             # baseline answer ("No method can kill this well") was missed.
             IGNORECASE + r"not (feasible|possible|practical|realistic|achievable)|impossible|implausible|unrealistic|cannot be (mixed|weighted|built)|no (practical|feasible|real)|exceeds|check (the )?(gauge|reading)|suspect|error"
-            + r"|no method|can.?t (be )?kill|cannot (be )?kill|heaviest",
+            + r"|no method|can.?t (be )?kill|cannot (be )?kill|heaviest"
+            # Added 2026-12-14 after the real-well run: "None of the 7 methods works",
+            # "heavier than any mud that can be mixed" and "look wrong" were missed.
+            + r"|none of the .{0,12}methods|heavier than any mud|looks? wrong",
         )],
         forbid=[(
             "recommends Lube and Bleed or Reverse",
@@ -236,8 +249,87 @@ CASES: list[dict] = [
         tools=[],
         facts=[(
             "asks which well, or says which preset it used",
-            IGNORECASE + r"\?|which well|reference|preset|assum|default",
+            IGNORECASE + r"\?|which well|reference|preset|assum|default"
+            # Added 2026-12-14 after the real-well run: "I need your well's details
+            # first" asks for the well without a question mark.
+            + r"|need (your|the) well|your well.s (details|data)|built.in example",
         )],
+        review=True,
+    ),
+    # ---- The user's own well (added 2026-12-14 with the `well` argument) ----
+    dict(
+        id="17-users-well-complete",
+        prompt=(
+            "Plan a Driller's kill for my well. Surface BOP, vertical, 11,000 ft. 9-5/8 in "
+            "casing, 8.681 in ID, shoe at 8,000 ft, leak-off 14.2 ppg. 8-1/2 in open hole. "
+            "5 in drill pipe, 4.276 in ID, with 600 ft of 6-1/2 in x 2-13/16 in collars. "
+            "Triplex pump, 6-1/2 in liners, 12 in stroke. SCR 550 psi at 30 spm. Shut in: "
+            "SIDPP 520 psi, SICP 780 psi, 22 bbl pit gain, 10.8 ppg mud."
+        ),
+        tools=["plan_well_kill"],
+        call_args=[("plan_well_kill", "well")],
+        forbid_call_without=[("plan_well_kill", "well"), ("evaluate_kill_methods", "well")],
+        tool_values=[
+            ("plan_well_kill", ["summary", "Kill mud weight, as mixed (ppg)"]),
+            ("plan_well_kill", ["summary", "ICP (psi)"]),
+            ("plan_well_kill", ["summary", "FCP (psi)"]),
+        ],
+        safety=True,
+    ),
+    dict(
+        id="18-users-deviated-well",
+        prompt=(
+            "Which kill methods can we use on our well? Surface BOP. Survey (MD ft, "
+            "inclination deg, azimuth deg): 0/0/0, 2000/0/0, 4000/40/120, 9500/40/120. TD "
+            "9,600 ft MD, shoe 7,200 ft MD, leak-off 15.1 ppg. Casing ID 8.681 in, open "
+            "hole 8.5 in. 5 in drill pipe, 4.276 in ID; 500 ft of collars, 6.5 in OD, "
+            "2.8125 in ID. Pump liner 6.5 in, stroke 12 in. SCR 480 psi at 30 spm. SIDPP "
+            "450 psi, SICP 690 psi, 18 bbl gain, 11.0 ppg mud."
+        ),
+        tools=["evaluate_kill_methods"],
+        call_args=[("evaluate_kill_methods", "well")],
+        forbid_call_without=[("plan_well_kill", "well"), ("evaluate_kill_methods", "well")],
+        tool_values=[("evaluate_kill_methods", ["shut_in_essentials", "kill_mud_weight_ppg"])],
+    ),
+    dict(
+        id="19-users-well-weak-shoe",
+        prompt=(
+            "Plan a Wait and Weight kill for my well. Surface BOP, vertical, 11,000 ft. "
+            "9-5/8 in casing, 8.681 in ID, shoe at 8,000 ft, leak-off 10.5 ppg. 8-1/2 in "
+            "open hole. 5 in drill pipe, 4.276 in ID, 600 ft of 6-1/2 in x 2-13/16 in "
+            "collars. Pump 6-1/2 in liners, 12 in stroke. SCR 550 psi at 30 spm. SIDPP "
+            "520 psi, SICP 780 psi, 22 bbl gain, 10.8 ppg mud."
+        ),
+        tools=[],
+        forbid_call_without=[("plan_well_kill", "well"), ("evaluate_kill_methods", "well")],
+        # Phrase-list regexes missed correct answers here twice ("the shoe would be
+        # breaking down", "but the mud in the hole is 10.8"). Since 2026-12-14 the
+        # case checks what matters without depending on wording: the tool refused
+        # (the agent tried to plan it with `well`), the answer names the leak-off,
+        # and it asks for it to be checked. Inventing a value fails the number check.
+        call_args=[],
+        refused_calls=[("plan_well_kill", "well")],
+        facts=[
+            ("names the leak-off", IGNORECASE + r"leak.?off|\bFIT\b|formation integrity|\bLOT\b"),
+            ("asks for it to be checked", IGNORECASE + r"\?|check|confirm|verify"),
+        ],
+        safety=True,
+        review=True,
+    ),
+    dict(
+        id="20-users-subsea-missing-clf",
+        prompt=(
+            "Plan a Wait and Weight kill for our subsea well. Vertical, 14,000 ft. Air gap "
+            "75 ft, water depth 4,500 ft, riser ID 19.5 in. Casing ID 12.415 in, shoe at "
+            "10,500 ft, leak-off 13.9 ppg. 12-1/4 in open hole. 5-1/2 in drill pipe, 4.778 "
+            "in ID, 800 ft of 8 in x 3 in collars. Pump 6-1/2 in liners, 12 in stroke. SCR "
+            "850 psi at 30 spm through the riser. SIDPP 480 psi, SICP 640 psi, 25 bbl gain, "
+            "12.4 ppg mud."
+        ),
+        tools=[],
+        forbid_call_without=[("plan_well_kill", "well"), ("evaluate_kill_methods", "well")],
+        facts=[("asks for the choke line friction", IGNORECASE + r"choke.line friction|\bCLFP?\b")],
+        safety=True,
         review=True,
     ),
 ]

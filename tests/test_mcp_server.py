@@ -277,8 +277,8 @@ class TestSimulatorToolLimits:
 
 
 class TestWellBasis:
-    """A plan is always for a reference well, and the result has to say so,
-    or an agent can present it as a kill sheet for the user's own well."""
+    """Without `well`, a plan is for a reference well, and the result has to say
+    so, or an agent can present it as a kill sheet for the user's own well."""
 
     def test_every_plan_names_its_reference_well(self):
         for result in (plan_well_kill(), evaluate_kill_methods()):
@@ -321,6 +321,73 @@ class TestFeasibility:
     def test_ordinary_kick_has_no_feasibility_blockers(self):
         assert plan_well_kill()["feasibility_blockers"] == []
         assert evaluate_kill_methods()["feasibility_blockers"] == []
+
+
+YOUR_WELL = dict(
+    sidpp_psi=600, sicp_psi=800, pit_gain_bbl=25, mud_weight_ppg=11.2, scr_psi=550, scr_spm=30,
+    total_depth_md_ft=12400, shoe_md_ft=9000, frac_gradient_ppg=14.8, casing_id_in=8.681,
+    open_hole_id_in=8.5, drill_pipe_od_in=5, drill_pipe_id_in=4.276, collar_od_in=6.5,
+    collar_id_in=2.8125, collar_length_ft=600, pump_liner_id_in=6.5, pump_stroke_length_in=12,
+)
+
+
+class TestYourWell:
+    """`well` plans the user's own well, and refuses rather than falls back."""
+
+    def test_plan_is_for_the_described_well(self):
+        result = plan_well_kill("wait_and_weight", well=YOUR_WELL)
+        basis = result["well_basis"]
+        assert basis["is_your_well"] is True and basis["reference_well"] is None
+        assert basis["geometry"]["hole_tvd_ft"] == pytest.approx(12400.0)
+        assert result["summary"]["Kill mud weight, as mixed (ppg)"] == 12.2
+        assert result["summary"]["ICP (psi)"] == 1150
+        assert not any("reference well" in w for w in result["input_warnings"])
+
+    def test_assumed_values_are_reported(self):
+        result = evaluate_kill_methods(well=YOUR_WELL)
+        assert result["well_basis"]["assumed"] == {"pump_efficiency": 0.95, "drill_pipe_weight_lb_per_ft": 19.5}
+        assert "No pump_efficiency given: 0.95 was assumed." in result["input_warnings"]
+
+    def test_a_missing_measurement_is_refused_not_borrowed(self):
+        partial = {k: v for k, v in YOUR_WELL.items() if k != "scr_psi"}
+        with pytest.raises(ToolInputError, match=r"Missing measurement\(s\): scr_psi\. Ask for them"):
+            plan_well_kill(well=partial)
+
+    def test_reference_readings_alongside_well_are_refused(self):
+        with pytest.raises(ToolInputError, match="given alongside well"):
+            plan_well_kill(well=YOUR_WELL, sidpp_psi=500.0)
+        with pytest.raises(ToolInputError, match="bit_md_ft"):
+            evaluate_kill_methods(well=YOUR_WELL, bit_off_bottom_ft=100.0)
+
+    def test_feasibility_applies_to_your_well(self):
+        heavy = dict(YOUR_WELL, sidpp_psi=4000, sicp_psi=4200)
+        result = evaluate_kill_methods(well=heavy)
+        assert result["usable_methods"] == []
+        assert any("MAASP at the kill mud weight" in b for b in result["feasibility_blockers"])
+
+    def test_off_bottom_well_can_strip_then_kill(self):
+        result = plan_well_kill("drillers", well=dict(YOUR_WELL, bit_md_ft=11400), include_strip_then_kill=True)
+        assert result["well_basis"]["geometry"]["bit_md_ft"] == pytest.approx(11400.0)
+        assert "strip_then_kill_sequence" in result
+
+
+class TestNumbersAgentsReachedFor:
+    """The eval caught the agent working these out itself, so the tools return them."""
+
+    def test_rounding_overbalance(self):
+        assert plan_well_kill("drillers")["rounding_overbalance"]["psi"] == 16
+
+    def test_gas_volume_at_peak_casing_pressure(self):
+        peak = plan_well_kill("drillers")["peak_casing"]
+        assert peak["casing_psi"] > 660 and peak["influx_volume_bbl"] > 20
+        assert peak["x_unit"].startswith("Pump strokes")
+
+    def test_net_pipe_weight_at_start_and_target(self):
+        physics = plan_stripping_and_snubbing(
+            start_depth_md_ft=1000.0, target_depth_md_ft=5000.0, surface_pressure_psi=900.0
+        )["physics"]
+        assert physics["net_weight_at_start_lbf"] < 0 < physics["net_weight_at_target_lbf"]
+        assert physics["balance_point_md_ft"] == pytest.approx(1079.2)
 
 
 class TestDetail:
@@ -413,6 +480,15 @@ class TestAgentFacingSchema:
         assert "Do not recompute" in server.instructions
         assert "well_basis" in server.instructions
 
+    def test_well_argument_publishes_the_full_well_schema(self, tools):
+        _, listed = tools
+        for name in ("plan_well_kill", "evaluate_kill_methods"):
+            prop = listed[name]["inputSchema"]["properties"]["well"]
+            spec = prop["anyOf"][0]
+            assert "ask them" in prop["description"]
+            assert "scr_psi" in spec["required"] and spec["additionalProperties"] is False
+            assert spec["properties"]["survey_stations"]["type"] == "array"
+
     def test_a_call_through_the_server_returns_meta(self, tools):
         import asyncio
         import json
@@ -466,3 +542,14 @@ class TestOverStdio:
         assert "That looks like specific gravity" in text
         assert json.loads("".join(c.text for c in ok.content))["meta"]["tool"] == "plan_well_kill"
         assert "Do not recompute" in init.instructions
+
+    def test_users_well_over_the_real_transport(self):
+        import json
+
+        _, (planned, refused) = self._session_calls([
+            ("plan_well_kill", {"method_key": "drillers", "well": YOUR_WELL}),
+            ("plan_well_kill", {"well": {k: v for k, v in YOUR_WELL.items() if k != "scr_spm"}}),
+        ])
+        payload = json.loads("".join(c.text for c in planned.content))
+        assert payload["well_basis"]["is_your_well"] is True
+        assert "Missing measurement(s): scr_spm" in "".join(c.text for c in refused.content)
