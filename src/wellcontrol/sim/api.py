@@ -33,6 +33,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ..examples import well_state
@@ -268,6 +269,11 @@ def _session(session_id: str) -> Session:
 @app.get("/", include_in_schema=False)
 def choke_panel() -> FileResponse:
     return FileResponse(STATIC / "choke_panel.html")
+
+
+# The console's script (one file per screen) and stylesheet. Same origin, so the
+# page still works on a rig with no internet.
+app.mount("/console", StaticFiles(directory=STATIC / "console"), name="console")
 
 
 @app.get("/teacher", include_in_schema=False)

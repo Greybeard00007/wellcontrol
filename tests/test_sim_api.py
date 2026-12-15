@@ -12,6 +12,8 @@ the API layer.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 fastapi = pytest.importorskip("fastapi", reason="pip install -e '.[sim]'")
@@ -20,6 +22,32 @@ pytest.importorskip("httpx")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from wellcontrol.sim import api  # noqa: E402
+
+
+_ASSET = re.compile(r'<script src="(/console/[^"]+)"></script>|<link rel="stylesheet" href="(/console/[^"]+)">')
+
+
+def _console(client) -> str:
+    """The console as the browser gets it: the page with its script and stylesheet inlined.
+
+    The page links one script per screen and a stylesheet. Every one must be
+    served, so a missing file fails here rather than in a browser.
+    """
+    page = client.get("/").text
+
+    def inline(match):
+        url = match.group(1) or match.group(2)
+        response = client.get(url)
+        assert response.status_code == 200, url
+        return response.text
+
+    return _ASSET.sub(inline, page)
+
+
+def _console_scripts(client) -> list[tuple[str, str]]:
+    """(url, source) of each script the page loads, in load order."""
+    urls = re.findall(r'<script src="(/console/[^"]+)"></script>', client.get("/").text)
+    return [(url, client.get(url).text) for url in urls]
 
 
 @pytest.fixture
@@ -109,7 +137,7 @@ class TestScenarioLibrary:
         assert body["scenario"]["key"] == "drillers"
 
     def test_the_panel_offers_the_library(self, client):
-        text = client.get("/").text
+        text = _console(client)
         assert "/api/scenarios" in text
         assert "brief-obj" in text
 
@@ -351,14 +379,20 @@ class TestThePanelScriptParses:
 
         import subprocess
 
-        script = client.get("/").text.split("<script>")[1].split("</script>")[0]
-        path = tmp_path / "panel.js"
-        path.write_text(script, encoding="utf-8")
-        result = subprocess.run(
-            [node, "--check", str(path)],
-            capture_output=True, text=True, timeout=60,
-        )
-        assert result.returncode == 0, result.stderr
+        scripts = _console_scripts(client)
+        assert len(scripts) > 1
+        for url, source in scripts:
+            path = tmp_path / url.rsplit("/", 1)[1]
+            path.write_text(source, encoding="utf-8")
+            result = subprocess.run(
+                [node, "--check", str(path)],
+                capture_output=True, text=True, timeout=60,
+            )
+            assert result.returncode == 0, f"{url}: {result.stderr}"
+
+    def test_the_page_has_no_inline_script_left(self, client):
+        """All of it is in the per-screen files, which is what gets checked above."""
+        assert "<script>" not in client.get("/").text
 
     def test_the_guard_would_catch_a_redeclaration(self, tmp_path):
         """The exact mistake that got through, so the guard is known to work."""
@@ -390,7 +424,7 @@ class TestScreens:
         assert "Well Control Simulator" in response.text
 
     def test_all_seven_screens_exist(self, client):
-        text = client.get("/").text
+        text = _console(client)
         for screen in ("driller", "choke", "bop", "manifolds", "well",
                        "sheet", "debrief"):
             assert f'data-screen="{screen}"' in text
@@ -398,7 +432,7 @@ class TestScreens:
 
     def test_both_bop_panels_are_drawn(self, client):
         """A rig has two: a red remote panel, and a subsea monitoring screen."""
-        text = client.get("/").text
+        text = _console(client)
         assert "function drawSurfaceBop(" in text
         assert "function drawSubseaBop(" in text
         assert "function drawBopPanel(" in text
@@ -415,37 +449,37 @@ class TestScreens:
         assert subsea["is_subsea"] is True
 
     def test_both_manifolds_are_drawn(self, client):
-        text = client.get("/").text
+        text = _console(client)
         assert "function drawStandpipeManifold(" in text
         assert "function drawChokeKillManifold(" in text
         assert 'id="standpipe"' in text
         assert 'id="ckmanifold"' in text
 
     def test_the_drillers_console_carries_its_instruments(self, client):
-        text = client.get("/").text
+        text = _console(client)
         for element in ("d-spp", "d-spm", "d-pit", "d-flow", "d-hook", "d-tt"):
             assert element in text
 
     def test_stripping_is_operable(self, client):
         """The engine has supported it for a while; the panel now reaches it."""
-        text = client.get("/").text
+        text = _console(client)
         assert 'id="strip"' in text
         assert 'data-strip="30"' in text
 
     def test_the_schematics_are_drawn(self, client):
-        text = client.get("/").text
+        text = _console(client)
         assert 'id="pid"' in text
         assert 'id="schematic"' in text
 
     def test_the_accumulator_is_shown(self, client):
-        assert "acc-psi" in client.get("/").text
+        assert "acc-psi" in _console(client)
 
     def test_the_pressure_gauges_are_dials(self, client):
         """A needle shows the rate and which way it is going without being read.
 
         The panel is built the way a rig builds it.
         """
-        text = client.get("/").text
+        text = _console(client)
         assert "function dial(" in text
         for slot in ("dial-dp", "dial-csg", "dial-spm", "dial-choke"):
             assert slot in text
@@ -456,7 +490,7 @@ class TestScreens:
         Both panels draw it -- the surface one alongside its selectors, the
         subsea one with position and health per pod.
         """
-        text = client.get("/").text
+        text = _console(client)
         assert 'id="bop-panel"' in text
         for panel in ("function drawSurfaceBop(", "function drawSubseaBop("):
             assert panel in text
@@ -465,21 +499,21 @@ class TestScreens:
             assert "shut ?" in body
 
     def test_the_guide_screen_is_present(self, client):
-        text = client.get("/").text
+        text = _console(client)
         assert 'data-screen="guide"' in text
         assert 'id="s-guide"' in text
         assert "guide-checklist" in text
         assert "function renderGuide(" in text
 
     def test_mud_weight_and_schedule_controls_in_panel(self, client):
-        text = client.get("/").text
+        text = _console(client)
         assert 'id="btn-set-mw"' in text
         assert 'id="btn-zero-pit"' in text
         assert 'id="btn-zero-tt"' in text
         assert 'id="sheet-schedule"' in text
 
     def test_the_pit_and_trip_tank_screen_is_drawn(self, client):
-        text = client.get("/").text
+        text = _console(client)
         assert 'data-screen="pits"' in text
         assert 'id="s-pits"' in text
         assert 'id="pit-schematic"' in text
@@ -494,19 +528,19 @@ class TestPanel:
 
     def test_the_panel_is_self_contained(self, client):
         """No CDN: the rig has no internet and neither should this."""
-        text = client.get("/").text
+        text = _console(client)
         assert "http://" not in text.replace("http://127.0.0.1", "")
         assert "https://" not in text
 
     def test_the_panel_shows_the_instrument_scan(self, client):
         """Four gauges in one view -- the scan a student has to build."""
-        text = client.get("/").text
+        text = _console(client)
         for element in ("g-dp", "g-csg", "g-stk", "g-chk"):
             assert element in text
 
     def test_the_panel_offers_the_exercise_picker(self, client):
         """Populated from the library rather than hard-coded."""
-        text = client.get("/").text
+        text = _console(client)
         assert 'id="scenario"' in text
         assert "loadScenarios" in text
 
@@ -515,7 +549,7 @@ class TestMultiMonitorCockpit:
     """Multi-monitor detached cockpit and popout windows."""
 
     def test_multi_monitor_menu_and_actions(self, client):
-        text = client.get("/").text
+        text = _console(client)
         assert "btn-multimonitor" in text
         assert "multimonitor-menu" in text
         assert "mm-launch-suite" in text
@@ -523,7 +557,7 @@ class TestMultiMonitorCockpit:
             assert f'data-pop="{scr}"' in text
 
     def test_popout_banner_and_station_controls(self, client):
-        text = client.get("/").text
+        text = _console(client)
         assert "popout-banner" in text
         assert "popout-station-badge" in text
         assert "popout-live-sync" in text
@@ -532,7 +566,7 @@ class TestMultiMonitorCockpit:
         assert "btn-popout-current" in text
 
     def test_cross_window_sync_channel_present(self, client):
-        text = client.get("/").text
+        text = _console(client)
         assert "wellcontrol_cockpit_sync" in text
         assert "BroadcastChannel" in text
         assert "launch3ScreenSuite" in text
@@ -844,7 +878,7 @@ class TestEdrTrends:
         assert len(r_lim.json()["trace"]) <= 1
 
     def test_edr_screen_ui_elements_present(self, client):
-        text = client.get("/").text
+        text = _console(client)
         # Tab and screen section
         assert 'data-screen="edr"' in text
         assert 'id="s-edr"' in text
@@ -962,7 +996,7 @@ class TestKillPlotCertification:
 
     def test_kill_plot_ui_elements_in_html(self, client):
         # Student choke panel
-        text = client.get("/").text
+        text = _console(client)
         assert "card-kill-plot-record" in text
         assert "meta-student-name" in text
         assert "meta-instructor-name" in text
