@@ -2,7 +2,7 @@
 
 The full feature list for `wellcontrol.sim`. The README has the short version; the engine's design is in [simulator-design.md](simulator-design.md).
 
-The rig console is one self-contained page with no external CDNs. It has 10 screens:
+The rig console loads nothing from the internet: the page, its stylesheet and its per-screen script files (`src/wellcontrol/sim/static/console/`) all come from the simulator's own server. It has 10 screens:
 
 1. **Driller's Console (`driller`)** — Standpipe pressure, SPM, pit gain, differential flow, hookload (buoyed string weight minus wellhead ejection force), bit depth, pipe moved, displacement, and stripping controls.
 2. **Remote Choke Panel (`choke`)** — Physical remote choke console face carrying four dials (Drill Pipe PSI, Casing PSI, Pump Strokes, Choke Position %) with valve travel lag, pump ramp rates, downhole pressure strip charts, and procedural audio.

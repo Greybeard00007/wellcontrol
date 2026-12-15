@@ -29,7 +29,7 @@ eval = ["mcp>=1.0", "anthropic>=1.0"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-wellcontrol = ["sim/static/*.html"]
+wellcontrol = ["sim/static/*.html", "sim/static/console/*.js", "sim/static/console/*.css"]
 
 [tool.ruff]
 target-version = "py310"

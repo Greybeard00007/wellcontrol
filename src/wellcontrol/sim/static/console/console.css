@@ -1,0 +1,1099 @@
+  /* Driller Cockpit & Heavy Industrial NEMA Console Theme.
+     Modelled after ruggedized driller's chair stations and BOP control panels:
+     brushed stainless steel, bead-blasted aluminum, hex socket cap screws,
+     backlit annunciator matrix tiles, and 2-handed guarded switchgear. */
+  :root {
+    --bg: radial-gradient(circle at 50% 25%, #242c38 0%, #131922 60%, #080b0f 100%);
+    --panel: #9ca6b1;           /* brushed stainless steel */
+    --panel-header: #bcc7d2;    /* chamfered steel bezel frame */
+    --steel-grain: repeating-linear-gradient(90deg, rgba(255,255,255,0.08) 0px, rgba(255,255,255,0.08) 1px, transparent 1px, transparent 3px),
+                   repeating-linear-gradient(0deg, rgba(0,0,0,0.05) 0px, rgba(0,0,0,0.05) 1px, transparent 1px, transparent 2px);
+    --metal-plate: linear-gradient(135deg, #7c8691 0%, #a4afbb 15%, #76808b 28%, #c4cfdb 44%, #8c96a2 58%, #d2dde8 74%, #7b8590 100%);
+    --metal-brushed: var(--steel-grain),
+                     linear-gradient(120deg, #7c8691 0%, #a2adb9 14%, #757f8a 27%, #c3ceda 42%, #8a94a0 56%, #d0dbe6 72%, #79838e 86%, #9ba5b1 100%);
+    --sunk: #070a0e;            /* recessed digital readout cutout */
+    --edge: #475466;            /* machined steel bezel edge */
+    --edge-soft: #64748b;
+    --ink: #0f172a;             /* crisp stamped black enamel on brushed steel */
+    --ink-light: #f8fafc;       /* crisp white on dark sunk readouts */
+    --dim: #334155;             /* secondary silkscreen text */
+    --faint: #475569;
+    --readout: #38f87b;         /* vivid phosphorescent green */
+    --readout-amber: #fbb024;   /* vivid 7-segment amber */
+    --metal: #232c3a;           /* switchgear base */
+    --metal-dark: #0f141d;
+    --good: #22c55e;
+    --caution: #eab308;
+    --warning: #f97316;
+    --critical: #ef4444;
+    --dp: #60a5fa;
+    --csg: #f59e0b;
+    --bhp: #10b981;
+    --shoe: #a855f7;
+    --gas: #fb923c;
+    --killmud: #34d399;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 13.5px/1.45 "Segoe UI", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: Consolas, "Liberation Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+  /* ---- chrome & cyber header ---- */
+  header {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 10px 18px;
+    background: var(--metal-brushed);
+    border-bottom: 2px solid #475466;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.8);
+  }
+  header h1 {
+    font-size: 14.5px; margin: 0; font-weight: 900; letter-spacing: .1em;
+    text-transform: uppercase; color: #0f172a;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.85);
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  header h1::before {
+    content: ""; display: inline-block; width: 10px; height: 10px;
+    background: radial-gradient(circle, #38f87b 0%, #15803d 70%);
+    border-radius: 50%; box-shadow: 0 0 8px #38f87b;
+  }
+  .grow { flex: 1 1 auto; }
+  .pill {
+    font-size: 11px; padding: 3px 10px; border-radius: 4px;
+    border: 1px solid #475569; color: #cbd5e1; white-space: nowrap;
+    font-weight: 700; background: #0b0f14;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.6);
+  }
+  .pill.warn { border-color: var(--warning); color: var(--warning); box-shadow: 0 0 6px rgba(249, 115, 22, 0.3); }
+  .pill.bad { border-color: var(--critical); color: var(--critical); box-shadow: 0 0 8px rgba(239, 68, 68, 0.4); }
+  .pill.ok { border-color: var(--good); color: var(--good); }
+
+  /* Cockpit Mode Toggle Pills */
+  .cockpit-mode-pills { display: flex; gap: 4px; background: #0a0d13; padding: 3px; border-radius: 6px; border: 1px solid #2d3748; }
+  .mode-pill {
+    background: transparent; border: 1px solid transparent; color: #94a3b8;
+    padding: 4px 10px; font-size: 11.5px; font-weight: 700; border-radius: 4px; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mode-pill:hover { color: #f8fafc; background: #1a222e; }
+  .mode-pill.active {
+    background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+    color: #fff; border-color: #38bdf8;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+
+  /* Switchgear: rugged industrial machined knobs & pushbuttons */
+  select, button {
+    background: linear-gradient(180deg, #2b3646 0%, #1a222d 100%);
+    color: #f1f5f9; border: 1px solid #475569;
+    border-radius: 4px; padding: 6px 12px; font-size: 12.5px; cursor: pointer;
+    font-family: inherit; font-weight: 700; letter-spacing: 0.02em;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 2px 4px rgba(0, 0, 0, .4);
+    transition: filter 0.1s, transform 0.05s;
+  }
+  select:hover, button:hover { filter: brightness(1.2); }
+  button:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, .7); transform: translateY(1px); }
+  button.on {
+    background: linear-gradient(180deg, #16a34a, #15803d);
+    border-color: #4ade80; color: #fff;
+    box-shadow: 0 0 10px rgba(34, 197, 94, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+  button.danger {
+    background: linear-gradient(180deg, #dc2626, #991b1b);
+    border-color: #f87171; color: #fff;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  label.lbl { font-size: 11px; color: var(--dim); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  /* Industrial Stamped Navigation ribbon */
+  nav {
+    display: flex; gap: 0; padding: 0 10px; background: #0c1017;
+    border-bottom: 2px solid #283342; overflow-x: auto;
+  }
+  nav button {
+    background: none; border: none; border-bottom: 3px solid transparent;
+    border-radius: 0; padding: 10px 16px; color: #94a3b8; font-size: 12.5px;
+    white-space: nowrap; box-shadow: none; font-weight: 700;
+    letter-spacing: .05em; text-transform: uppercase;
+  }
+  nav button:hover { color: #f8fafc; background: #161e2a; filter: none; }
+  nav button.active {
+    color: #38bdf8; border-bottom-color: #38bdf8; background: #161e2a;
+    box-shadow: inset 0 -2px 6px rgba(56, 189, 248, 0.3);
+  }
+
+  main { padding: 16px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .cols { display: grid; gap: 16px; grid-template-columns: 1fr 340px; align-items: start; }
+  @media (max-width: 980px) { .cols { grid-template-columns: 1fr; } }
+
+  /* Heavy Industrial Brushed-Steel Equipment Card (matches Gemini Images 1 - 4) */
+  .card {
+    background: var(--metal-brushed);
+    border: 1px solid #55606e;
+    border-radius: 6px; padding: 16px; margin-bottom: 16px;
+    box-shadow: 
+      inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.85),
+      inset 2.5px 2.5px 5px rgba(255, 255, 255, 0.45),
+      inset -1.5px -1.5px 0 rgba(0, 0, 0, 0.8),
+      inset -3px -3px 6px rgba(0, 0, 0, 0.45),
+      0 8px 24px rgba(0, 0, 0, 0.65),
+      0 2px 4px rgba(0, 0, 0, 0.5);
+    position: relative;
+    color: #0f172a;
+  }
+  /* Corner Hex Socket-Cap Screws on every Card */
+  .card::before, .card::after {
+    content: "";
+    position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffffff 0%, #94a3b8 45%, #334155 75%, #0f172a 100%);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.9), 0 1px 2px rgba(0,0,0,0.8);
+    top: 6px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .card::before { left: 6px; }
+  .card::after { right: 6px; }
+  .card:last-child { margin-bottom: 0; }
+  .card h2 {
+    font-size: 13px; text-transform: uppercase; letter-spacing: .12em;
+    color: #0f172a; margin: 0 0 14px; font-weight: 900;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+    display: flex; align-items: center; gap: 8px;
+    border-bottom: 2px solid rgba(15, 23, 42, 0.18);
+    padding-bottom: 6px;
+  }
+  .card h2::before {
+    content: ""; display: inline-block; width: 8px; height: 8px;
+    background: #0284c7; border-radius: 2px;
+    box-shadow: 0 0 6px rgba(2, 132, 199, 0.6);
+  }
+  .note { font-size: 11px; color: #334155; font-weight: 600; margin-top: 10px; line-height: 1.5; text-shadow: 0 1px 0 rgba(255,255,255,0.5); }
+
+  /* Crisp cyber dark scrollbars */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: #070a0e; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb { background: #283444; border-radius: 4px; border: 1px solid #3e4e64; }
+  ::-webkit-scrollbar-thumb:hover { background: #475a75; }
+  * { scrollbar-color: #283444 #070a0e; scrollbar-width: thin; }
+
+  /* Heavy brushed steel choke console (matches Image 2 - Driller Main Console) */
+  #s-choke .card {
+    background: var(--metal-brushed);
+    border: 1px solid #55606e;
+    color: #0f172a;
+  }
+  #s-choke .card h2 { color: #0f172a; text-shadow: 0 1px 0 rgba(255,255,255,0.85); }
+  #s-choke .card .note { color: #334155; text-shadow: 0 1px 0 rgba(255,255,255,0.5); }
+  #s-choke .card .lbl { color: #0f172a; text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
+  #s-choke .g .k, #s-choke .s .k { color: #0f172a; text-shadow: 0 1px 0 rgba(255,255,255,0.8); }
+  #s-choke .legend { color: #1e293b; font-weight: 700; }
+  #s-choke .card button {
+    background: linear-gradient(180deg, #475466 0%, #262e38 100%);
+    color: #f8fafc; border: 1.5px solid #64748b;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 4px rgba(0,0,0,0.5);
+  }
+
+  /* ---- gauges ---- */
+  .gauges { display: grid; gap: 10px; grid-template-columns: repeat(4, 1fr); }
+  .gauges.six { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 760px) { .gauges, .gauges.six { grid-template-columns: repeat(2, 1fr); } }
+  /* A digital window: the label is silkscreened on the console above it, the
+     number is behind glass. That is the arrangement on the reference panel and
+     it is why the label sits outside the black. */
+  .g { text-align: center; }
+  .g .k {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em;
+    color: #0f172a; font-weight: 800; margin-bottom: 4px;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .g .v {
+    background: #06090d;
+    border: 2px solid #2d3748;
+    border-radius: 4px;
+    box-shadow: 
+      inset 2.5px 2.5px 7px #000000,
+      inset -1px -1px 3px rgba(0, 0, 0, 0.8),
+      0 1.5px 0 rgba(255, 255, 255, 0.85);
+    color: var(--readout); padding: 6px 4px;
+    font: 700 clamp(20px, 2.9vw, 32px)/1.15 Consolas, ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 10px rgba(56, 248, 123, 0.45);
+  }
+  .g .u { font-size: 10px; color: #334155; margin-top: 3px; font-weight: 700; text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
+  .g.dp .v { color: #7fb2ff; }
+  .g.csg .v { color: #ffc451; }
+  .g.alarm .v { color: #ff6b62; box-shadow: inset 0 2px 5px rgba(0,0,0,.75), 0 0 0 2px var(--critical); }
+
+  .stats { display: grid; gap: 8px; grid-template-columns: repeat(4, 1fr); margin-top: 12px; }
+  @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .s .k {
+    font-size: 10px; color: #0f172a; text-transform: uppercase;
+    letter-spacing: .08em; font-weight: 800; margin-bottom: 3px;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+  .s .v {
+    background: #06090d; border: 2px solid #2d3748; border-radius: 4px;
+    box-shadow: inset 2px 2px 5px #000, 0 1px 0 rgba(255,255,255,0.8);
+    color: var(--readout); padding: 5px 8px;
+    font: 700 15px/1.3 Consolas, ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 8px rgba(56, 248, 123, 0.4);
+  }
+  .s.alarm .v { color: #ff6b62; box-shadow: inset 0 2px 4px rgba(0,0,0,.7), 0 0 0 2px var(--critical); }
+
+  /* ---- controls ---- */
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row.wrap { flex-wrap: wrap; }
+  input[type=range] { width: 100%; accent-color: #14181c; }
+  .readback {
+    font: 700 19px/1 Consolas, ui-monospace, monospace; min-width: 78px;
+    text-align: center; background: #06090d; color: var(--readout);
+    border: 2px solid #2d3748; border-radius: 4px; padding: 6px 8px;
+    box-shadow: inset 2px 2px 5px #000, 0 1px 0 rgba(255, 255, 255, 0.8);
+    text-shadow: 0 0 8px rgba(56, 248, 123, 0.4);
+  }
+  .btns { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+  .btns button { flex: 1 1 auto; min-width: 58px; }
+
+  /* ---- charts ---- */
+  /* The trend chart on the reference panel is a black window, like the digital
+     readouts and for the same reason: coloured traces need a dark ground. */
+  canvas.strip {
+    width: 100%; height: 160px; display: block;
+    background: var(--sunk); border: 1px solid #33383d; border-radius: 3px;
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, .7);
+  }
+  .legend { display: flex; gap: 14px; font-size: 11px; color: var(--ink); margin-top: 6px; flex-wrap: wrap; font-weight: 600; }
+  .key { display: inline-block; width: 11px; height: 2px; vertical-align: middle; margin-right: 5px; }
+  .key.dash { height: 0; border-top: 2px dashed var(--dim); background: none; }
+
+  /* ---- log ---- */
+  /* Long prose does not belong on orange. The log and the tables get their own
+     black window, which is also where the reference panel puts its readouts. */
+  #log, .readout-panel {
+    background: var(--sunk); border: 1px solid #33383d; border-radius: 3px;
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, .7);
+    padding: 4px 10px; color: #dbe3ea;
+  }
+  #log { max-height: 300px; overflow-y: auto; font-size: 12px; }
+  #log div { padding: 5px 0; border-bottom: 1px solid #232a31; }
+  #log div:last-child { border-bottom: none; }
+  #log .t { color: #7b8792; font-family: Consolas, monospace; margin-right: 7px; }
+  .sev-caution { color: #e8b93d; }
+  .sev-warning { color: #ef8a44; }
+  .sev-critical { color: #ff6b62; font-weight: 600; }
+
+  /* ---- lineup list ---- */
+  .valves { display: grid; gap: 5px; font-size: 12px; color: var(--ink); font-weight: 600; }
+  .valve { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: #070a0e; border: 1px solid #1e293b; border-radius: 4px; }
+  .valve span { flex: 1; }
+  .valve button { padding: 3px 9px; font-size: 11px; min-width: 66px; }
+  .bop { color: #f97316; font-weight: 700; }
+
+  /* ---- tables ---- */
+  table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+    background: var(--sunk); color: #dbe3ea;
+    border: 1px solid #33383d; border-radius: 3px;
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, .7);
+  }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #232a31; }
+  th { color: #93a0ab; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  td.num {
+    text-align: right; font-family: Consolas, monospace;
+    font-variant-numeric: tabular-nums; color: var(--readout);
+  }
+  tr.fail td { color: #ff6b62; }
+  tr.pass td.mark { color: #5fd47c; }
+
+  /* Both schematics are taller than they are wide in viewBox terms, so left
+     to scale on width alone they grow to a thousand pixels and the student
+     scrolls to see the bottom of the hole. Height drives instead. */
+  /* Every schematic here has a viewBox taller than it is wide relative to the
+     card, so all of them are sized by height. Left to scale on width they run
+     to a thousand pixels and the student scrolls to find the bottom. */
+  svg { display: block; width: 100%; }
+  #schematic { height: min(86vh, 780px); width: 100%; }
+  #pid { height: min(60vh, 480px); }
+  #bop-panel { height: min(78vh, 580px); }
+  #standpipe { height: min(65vh, 480px); }
+  #ckmanifold { height: min(55vh, 420px); }
+  #pit-schematic { height: min(68vh, 520px); }
+
+  /* Dials. Two big ones for the pressures a kill is flown on, three smaller
+     for the settings, exactly as the panel is laid out on a rig. */
+  .dials { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .dials.small { grid-template-columns: repeat(3, 1fr); margin-top: 12px; }
+  .dials > div { max-width: 260px; margin: 0 auto; width: 100%; }
+  .dials.small > div { max-width: 170px; }
+  @media (max-width: 700px) { .dials.small { grid-template-columns: repeat(2, 1fr); } }
+  /* Indicator lamps sit on the console face, not behind glass. */
+  .lamps {
+    display: flex; gap: 20px; flex-wrap: wrap; margin-top: 14px;
+    padding: 10px 12px; background: rgba(0, 0, 0, .10);
+    border-radius: 5px; border-top: 1px solid rgba(255, 255, 255, .18);
+  }
+  .verdict {
+    font: 700 22px/1.2 "Segoe UI", system-ui, sans-serif; letter-spacing: .02em;
+  }
+  .verdict.excellent, .verdict.pass { color: #10471f; }
+  .verdict.marginal { color: #5a3d02; }
+  .verdict.fail { color: #6d120d; }
+  .bar { height: 9px; border-radius: 4px; background: var(--sunk); border: 1px solid #33383d; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--good); }
+  .bar i.low { background: var(--critical); }
+
+  /* Multi-monitor dropdown menu */
+  .mm-dropdown-wrap { position: relative; display: inline-block; }
+  .multimonitor-menu {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 1000;
+    width: 320px; background: #141a22; border: 1px solid #334155;
+    border-radius: 8px; box-shadow: 0 16px 36px rgba(0,0,0,0.7);
+    padding: 8px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .mm-header {
+    font-size: 10px; font-weight: 700; color: #94a3b8; letter-spacing: 0.08em;
+    padding: 6px 10px 4px; text-transform: uppercase;
+  }
+  .mm-item {
+    display: flex; align-items: center; gap: 12px; padding: 8px 12px;
+    background: #1e2631; border: 1px solid #2e3b4b; border-radius: 6px;
+    color: #e2e8f0; text-align: left; cursor: pointer; transition: all 0.15s ease;
+  }
+  .mm-item:hover {
+    background: #2b3746; border-color: #3b82f6; transform: translateX(2px);
+  }
+  .mm-highlight {
+    background: linear-gradient(135deg, #1e3a5f, #1e293b);
+    border-color: #3b82f6;
+  }
+  .mm-highlight:hover {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    border-color: #60a5fa; color: #fff;
+  }
+  .mm-icon { font-size: 18px; line-height: 1; flex-shrink: 0; }
+  .mm-title { font-size: 13px; font-weight: 600; color: #f8fafc; }
+  .mm-sub { font-size: 11px; color: #94a3b8; }
+  .mm-divider { height: 1px; background: #2e3b4b; margin: 4px 0; }
+
+  /* ---- EDR Trend Screen ---- */
+  .edr-btn-group button {
+    background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
+    border-radius: 4px; cursor: pointer; transition: all .15s ease;
+  }
+  .edr-btn-group button:hover {
+    background: #334155; color: #fff;
+  }
+  .edr-btn-group button.active {
+    background: #0284c7; color: #fff; border-color: #38bdf8;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+  }
+  .edr-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 600;
+    background: #141a23; border: 1px solid #283545; color: #64748b;
+    cursor: pointer; user-select: none; transition: all .15s ease;
+  }
+  .edr-chip:hover {
+    border-color: #475569; color: #cbd5e1;
+  }
+  .edr-chip.active {
+    background: #16202c; border-color: var(--chip-color, #38bdf8);
+    color: #f1f5f9; box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .edr-chip .chip-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #475569;
+  }
+  .edr-chip.active .chip-dot {
+    background: var(--chip-color, #38bdf8);
+    box-shadow: 0 0 6px var(--chip-color, #38bdf8);
+  }
+  .edr-chip .chip-val {
+    font-family: monospace; font-size: 11px; color: #94a3b8; margin-left: 2px;
+  }
+  .edr-chip.active .chip-val {
+    color: #f8fafc; font-weight: 700;
+  }
+
+  /* Popout mode standalone styling */
+  body.is-popout {
+    background: #0d1117;
+  }
+  body.is-popout #main-header {
+    display: none !important;
+  }
+  body.is-popout #popout-banner {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px;
+    background: #131821;
+    border-bottom: 2px solid #2563eb;
+  }
+  body.is-popout #tabs {
+    display: none;
+    border-bottom: 1px solid #2563eb;
+  }
+  body.is-popout #tabs.revealed {
+    display: flex !important;
+  }
+  body.is-popout main {
+    height: calc(100vh - 48px);
+    overflow-y: auto;
+    padding: 12px;
+  }
+  body.is-popout .screen {
+    min-height: 100%;
+  }
+  .popout-station-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(37, 99, 235, 0.2); border: 1px solid #2563eb;
+    color: #60a5fa; font-size: 11px; font-weight: 700;
+    padding: 3px 8px; border-radius: 4px; letter-spacing: 0.05em;
+  }
+  .popout-live-sync {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: #10b981; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+  }
+  .popout-live-sync::before {
+    content: ""; display: inline-block; width: 8px; height: 8px;
+    border-radius: 50%; background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+    animation: pulse-sync 1.5s infinite;
+  }
+  @keyframes pulse-sync {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.8); }
+  }
+
+  /* =========================================================================
+     DRILLER COCKPIT & HEAVY INDUSTRIAL NEMA THEME
+     ========================================================================= */
+
+  /* Heavy Industrial Hex Socket Cap Screws */
+  .screw-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: radial-gradient(circle, #94a3b8 0%, #334155 60%, #0f172a 100%);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.4), 0 1px 2px rgba(0,0,0,0.8);
+    position: relative; vertical-align: middle; margin: 0 4px;
+  }
+  .screw-dot::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 4px; height: 4px;
+    background: #090d14; clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  }
+
+  /* Driller's chair Canopy Hood Enclosure */
+  .chair-hood {
+    display: none;
+    background: 
+      radial-gradient(ellipse at top center, rgba(56, 189, 248, 0.04) 0%, transparent 60%),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 4px),
+      linear-gradient(180deg, #1f2733 0%, #151b23 30%, #0d1117 100%);
+    border: 3px solid #3d4a5b;
+    border-top: 4px solid #64748b;
+    border-bottom: 4px solid #0f141a;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,0.2), 0 12px 30px rgba(0,0,0,0.8);
+    border-radius: 8px;
+    margin: 12px 14px;
+    padding: 10px;
+    position: relative;
+  }
+  body.chair-dual .chair-hood { display: block; }
+  body.chair-dual #tabs, body.chair-dual main { display: none; }
+
+  .chair-canopy-top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 14px; margin-bottom: 8px;
+    background: linear-gradient(180deg, #2b3644 0%, #1c232d 100%);
+    border: 1px solid #475569; border-radius: 4px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 4px rgba(0,0,0,0.4);
+  }
+  .chair-canopy-title {
+    font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    color: #e2e8f0; display: flex; align-items: center; gap: 8px;
+  }
+  .chair-top-actions { display: flex; align-items: center; gap: 8px; }
+  .cyber-btn {
+    padding: 4px 10px; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.05em; border-radius: 3px; cursor: pointer;
+  }
+  .cyber-btn.danger-dim {
+    background: #450a0a; border-color: #991b1b; color: #fca5a5;
+  }
+
+  /* Dual Screen Cockpit Grid with Tactical Armrests */
+  .chair-cockpit-grid {
+    display: grid; grid-template-columns: 140px 1fr 1fr 140px; gap: 10px;
+  }
+  @media (max-width: 1300px) {
+    .chair-cockpit-grid { grid-template-columns: 1fr 1fr; }
+    .cyber-armrest { display: none; }
+  }
+  @media (max-width: 1050px) {
+    .chair-cockpit-grid { grid-template-columns: 1fr; }
+  }
+
+  .cyber-bay {
+    background: #090d13;
+    border: 2px solid #334155;
+    border-radius: 6px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    box-shadow: inset 0 0 16px rgba(0,0,0,0.9), 0 4px 10px rgba(0,0,0,0.5);
+  }
+  .cyber-bezel-header {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    padding: 8px 12px;
+    background: linear-gradient(180deg, #232c37 0%, #161c24 100%);
+    border-bottom: 2px solid #334155;
+  }
+  .bay-tag {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    color: #94a3b8; display: flex; align-items: center; gap: 4px;
+  }
+  .screen-picker-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+  .screen-picker-pills button {
+    padding: 4px 8px; font-size: 11px; font-weight: 700; border-radius: 3px;
+    background: #111822; border: 1px solid #2d3748; color: #94a3b8;
+  }
+  .screen-picker-pills button:hover { color: #fff; background: #1a2330; }
+  .screen-picker-pills button.active {
+    background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+    border-color: #38bdf8; color: #fff;
+    box-shadow: 0 0 6px rgba(56, 189, 248, 0.4);
+  }
+  .bay-tools { display: flex; gap: 4px; }
+  .bay-tool-btn {
+    padding: 3px 8px; font-size: 11px; background: #1a222c; border: 1px solid #374454;
+    color: #cbd5e1; border-radius: 3px; cursor: pointer;
+  }
+  .bay-tool-btn:hover { background: #283444; color: #fff; }
+
+  .bay-screen-viewport {
+    padding: 10px; min-height: 520px; max-height: 82vh; overflow-y: auto;
+  }
+  .bay-screen-viewport .screen { display: block !important; }
+  .bay-screen-viewport .cols { grid-template-columns: 1fr; }
+
+  /* Driller's chair Lower Instrument & Backup Bridge */
+  .chair-lower-bridge {
+    margin-top: 10px;
+    padding: 10px 18px;
+    background: linear-gradient(180deg, #2b3543 0%, #192028 60%, #12161c 100%);
+    border: 2px solid #415064;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 4px 8px rgba(0,0,0,0.6);
+  }
+  .bridge-left-cluster, .bridge-right-cluster { display: flex; align-items: center; gap: 16px; }
+  .backup-meter {
+    background: #090d13; border: 1px solid #374151; border-radius: 4px;
+    padding: 6px 12px; text-align: center; min-width: 110px;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.8);
+  }
+  .backup-meter .bm-lbl {
+    font-size: 9px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .backup-meter .bm-val {
+    font-size: 15px; font-weight: 700; color: #38f87b; margin-top: 2px;
+  }
+
+  /* Center Guarded EDS Station */
+  .bridge-center-eds {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .eds-hazard-bezel {
+    background: repeating-linear-gradient(
+      -45deg,
+      #eab308 0px,
+      #eab308 8px,
+      #18181b 8px,
+      #18181b 16px
+    );
+    padding: 4px; border-radius: 6px;
+    border: 1px solid #000; box-shadow: 0 4px 8px rgba(0,0,0,0.6);
+  }
+  .flip-guard-container { position: relative; }
+  .flip-guard-cover {
+    position: absolute; top: 0; left: 0; right: 0; height: 100%;
+    background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+    border: 2px solid #7f1d1d; border-radius: 4px;
+    color: #fff; font-size: 8.5px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 10;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.6);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s;
+    user-select: none;
+  }
+  .flip-guard-cover.open {
+    transform: translateY(-28px) rotateX(70deg);
+    opacity: 0.85; pointer-events: auto;
+  }
+  .btn-chair-eds {
+    background: radial-gradient(circle, #ef4444 0%, #b91c1c 70%, #7f1d1d 100%);
+    color: #fff; border: 2px solid #fca5a5;
+    border-radius: 4px; padding: 10px 22px; font-size: 14px; font-weight: 900;
+    letter-spacing: 0.1em; cursor: pointer;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.6), inset 0 2px 4px rgba(255,255,255,0.4);
+  }
+  .btn-chair-eds:active { transform: translateY(2px); box-shadow: inset 0 3px 6px rgba(0,0,0,0.8); }
+  .eds-title-tag {
+    font-size: 9px; font-weight: 800; color: #f87171; letter-spacing: 0.08em;
+    text-transform: uppercase; margin-top: 4px;
+  }
+
+  /* =========================================================================
+     TWO-HANDED MASTER INTERLOCK STATION
+     ========================================================================= */
+  .master-interlock-deck {
+    margin: 10px 0 14px;
+    padding: 10px 16px;
+    background: linear-gradient(180deg, #1e2836 0%, #111720 100%);
+    border: 2px solid #334155;
+    border-left: 6px solid #eab308;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 4px 10px rgba(0,0,0,0.5);
+    transition: all 0.2s ease;
+  }
+  .master-interlock-deck.alert-pulse {
+    border-color: #ef4444; border-left-color: #ef4444;
+    box-shadow: 0 0 16px rgba(239, 68, 68, 0.6), inset 0 0 8px rgba(239, 68, 68, 0.3);
+    animation: interlock-shake 0.35s ease;
+  }
+  @keyframes interlock-shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-4px); }
+    40%, 80% { transform: translateX(4px); }
+  }
+
+  .master-interlock-left { display: flex; align-items: center; gap: 12px; }
+  .interlock-lamp {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #475569; border: 2px solid #1e293b;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+    transition: all 0.15s ease;
+  }
+  .interlock-lamp.engaged {
+    background: #22c55e; border-color: #86efac;
+    box-shadow: 0 0 12px #22c55e, inset 0 1px 2px #dcfce7;
+  }
+  .interlock-lamp.blocked {
+    background: #ef4444; border-color: #fca5a5;
+    box-shadow: 0 0 12px #ef4444, inset 0 1px 2px #fee2e2;
+  }
+  .interlock-heading {
+    font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+    color: #e2e8f0;
+  }
+  .interlock-sub { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+
+  .master-interlock-right { display: flex; align-items: center; gap: 14px; }
+  .btn-master-operate {
+    background: radial-gradient(circle, #0284c7 0%, #0369a1 60%, #075985 100%);
+    color: #fff; border: 2px solid #38bdf8;
+    border-radius: 50px; padding: 8px 18px; cursor: pointer;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
+    display: flex; align-items: center; gap: 10px;
+    user-select: none; transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .btn-master-operate:hover { filter: brightness(1.15); }
+  .btn-master-operate:active, .btn-master-operate.engaged {
+    background: radial-gradient(circle, #22c55e 0%, #16a34a 60%, #15803d 100%);
+    border-color: #86efac;
+    box-shadow: 0 0 14px rgba(34, 197, 94, 0.7), inset 0 2px 4px rgba(0,0,0,0.4);
+    transform: translateY(2px) scale(0.98);
+  }
+  .m-ring {
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 6px #fff;
+  }
+  .m-text { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+  .m-text small { display: block; font-size: 8.5px; opacity: 0.85; font-weight: 700; }
+
+  .latch-toggle-label {
+    display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
+    color: #cbd5e1; cursor: pointer; user-select: none;
+    background: #101620; padding: 6px 10px; border-radius: 4px; border: 1px solid #334155;
+  }
+  .latch-toggle-label:hover { border-color: #475569; }
+
+  /* ================= HYDRAULIC CHOKE CONSOLE ================= */
+  .rcp-console-card {
+    background: var(--metal-brushed);
+    border: 1px solid #55606e;
+    border-radius: 8px;
+    padding: 16px 20px;
+    position: relative;
+    box-shadow: 
+      inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.85),
+      inset 2.5px 2.5px 5px rgba(255, 255, 255, 0.45),
+      inset -1.5px -1.5px 0 rgba(0, 0, 0, 0.8),
+      inset -3px -3px 6px rgba(0, 0, 0, 0.45),
+      0 8px 24px rgba(0, 0, 0, 0.65);
+    margin-bottom: 14px;
+    color: #0f172a;
+  }
+  .rcp-hazard-bumper {
+    height: 14px;
+    background: repeating-linear-gradient(45deg, #eab308, #eab308 12px, #111 12px, #111 24px);
+    border: 1px solid #000;
+    border-radius: 3px;
+    margin: 10px 0 6px 0;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.8);
+  }
+  .rcp-title-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(180deg, #38424f 0%, #1e252e 100%);
+    border: 1.5px solid #5a6675;
+    border-radius: 4px; padding: 6px 14px; margin-bottom: 12px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 4px rgba(0,0,0,0.5);
+  }
+  .rcp-title-text {
+    font-size: 12px; font-weight: 800; letter-spacing: 0.1em;
+    color: #f8fafc; text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .rcp-model-tag {
+    font-size: 10px; font-family: Consolas, monospace; color: #38bdf8;
+    background: #0b1016; padding: 2px 7px; border-radius: 3px; border: 1px solid #1e293b;
+  }
+  .rcp-dials-row {
+    display: grid; grid-template-columns: 1fr 120px 1fr; gap: 10px; align-items: center;
+    background: #0c1117; padding: 10px; border-radius: 6px; border: 1.5px solid #283442;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 600px) {
+    .rcp-dials-row { grid-template-columns: 1fr; }
+  }
+  .rcp-air-gauge {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 6px; background: #131a22; border-radius: 50%; width: 100px; height: 100px;
+    border: 3px solid #64748b; box-shadow: inset 0 2px 6px rgba(0,0,0,0.8); margin: 0 auto;
+  }
+  .rcp-counters-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 650px) {
+    .rcp-counters-grid { grid-template-columns: 1fr; }
+  }
+  .rcp-counter-box {
+    background: #070a0e; border: 1.5px solid #283442; border-radius: 5px;
+    padding: 8px 10px; text-align: center; box-shadow: inset 0 2px 6px rgba(0,0,0,0.85);
+  }
+  .rcp-counter-box .rcp-box-lbl {
+    font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    color: #94a3b8; margin-bottom: 4px;
+  }
+  .rcp-counter-box .rcp-box-val {
+    font: 700 24px/1.1 Consolas, "Liberation Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    color: #38f87b; text-shadow: 0 0 10px rgba(56, 248, 123, 0.4);
+    background: #030507; padding: 4px 6px; border-radius: 3px; border: 1px solid #18222d;
+  }
+  .rcp-counter-box.amber .rcp-box-val {
+    color: #fbbf24; text-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
+  }
+  .rcp-counter-box.cyan .rcp-box-val {
+    color: #38bdf8; text-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+  }
+  .rcp-actuator-deck {
+    display: grid; grid-template-columns: 180px 1fr; gap: 12px;
+    background: #0e141c; padding: 12px; border-radius: 6px; border: 1.5px solid #283442;
+    margin-bottom: 10px; align-items: center;
+  }
+  @media (max-width: 680px) {
+    .rcp-actuator-deck { grid-template-columns: 1fr; }
+  }
+  .rcp-speed-box {
+    background: #151d27; padding: 8px 10px; border-radius: 5px; border: 1px solid #334155;
+    text-align: center;
+  }
+  .rcp-knob-container {
+    display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 6px;
+  }
+  .rcp-speed-btn {
+    font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 3px;
+    background: #1e293b; color: #94a3b8; border: 1px solid #475569; cursor: pointer;
+  }
+  .rcp-speed-btn.active {
+    background: #0284c7; color: #fff; border-color: #38bdf8;
+    box-shadow: 0 0 8px rgba(56,189,248,0.5);
+  }
+  .rcp-lever-assembly {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .rcp-lever-track {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; max-width: 320px; background: #06090e; border: 2px solid #334155;
+    border-radius: 30px; padding: 4px; box-shadow: inset 0 2px 8px rgba(0,0,0,0.8);
+  }
+  .rcp-lever-handle-btn {
+    flex: 1; padding: 8px 4px; font-size: 11px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.05em; border: none;
+    border-radius: 20px; cursor: pointer; color: #94a3b8; background: transparent;
+    transition: all 0.1s ease; user-select: none;
+  }
+  .rcp-lever-handle-btn.close:active, .rcp-lever-handle-btn.close.active {
+    background: radial-gradient(circle, #ef4444 0%, #b91c1c 100%);
+    color: #fff; box-shadow: 0 0 12px #ef4444;
+  }
+  .rcp-lever-handle-btn.hold {
+    background: #1e293b; color: #cbd5e1; border: 1px solid #475569;
+  }
+  .rcp-lever-handle-btn.open:active, .rcp-lever-handle-btn.open.active {
+    background: radial-gradient(circle, #22c55e 0%, #15803d 100%);
+    color: #fff; box-shadow: 0 0 12px #22c55e;
+  }
+
+  /* ================= OVERHEAD ANNUNCIATOR ALARM MATRIX ================= */
+  .cb-annunciator-matrix {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    background: #0b0f14; padding: 6px 12px; border-radius: 4px;
+    border: 1.5px solid #2b3644; margin-top: 6px;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.7);
+  }
+  .cb-ann-tile {
+    flex: 1 1 85px; min-width: 85px; height: 26px; border-radius: 3px;
+    background: #141b24; border: 1px solid #283442;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    color: #475569; user-select: none; transition: all 0.2s ease;
+  }
+  .cb-ann-tile.active-red {
+    background: #7f1d1d; border-color: #ef4444; color: #fff;
+    box-shadow: 0 0 10px rgba(239,68,68,0.7); animation: cbAnnBlink 0.8s infinite alternate;
+  }
+  .cb-ann-tile.active-amber {
+    background: #78350f; border-color: #f59e0b; color: #fff;
+    box-shadow: 0 0 10px rgba(245,158,11,0.7); animation: cbAnnBlink 1.2s infinite alternate;
+  }
+  .cb-ann-tile.active-cyan {
+    background: #0c4a6e; border-color: #38bdf8; color: #fff;
+    box-shadow: 0 0 10px rgba(56,189,248,0.7);
+  }
+  .cb-ann-tile.active-green {
+    background: #14532d; border-color: #22c55e; color: #fff;
+    box-shadow: 0 0 8px rgba(34,197,94,0.5);
+  }
+  @keyframes cbAnnBlink {
+    0% { opacity: 0.6; }
+    100% { opacity: 1; }
+  }
+  .cb-ack-btn {
+    background: linear-gradient(180deg, #374151 0%, #1f2937 100%);
+    border: 1.5px solid #4b5563; border-radius: 3px; color: #fbbf24;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.06em;
+    padding: 5px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .cb-ack-btn:hover { background: #4b5563; }
+  .cb-ack-btn.silenced { color: #94a3b8; border-color: #374151; }
+
+  /* ================= ARMREST CONTROL STATIONS ================= */
+  .cyber-armrest {
+    background: linear-gradient(180deg, #1e2633 0%, #141a22 100%);
+    border: 2px solid #334155; border-radius: 6px; padding: 8px 10px;
+    display: flex; flex-direction: column; gap: 8px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 10px rgba(0,0,0,0.5);
+  }
+  .cb-armrest-header {
+    font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+    color: #cbd5e1; text-align: center; border-bottom: 1px solid #334155; padding-bottom: 4px;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .cb-armrest-cluster {
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .cb-tactile-btn {
+    font-size: 10.5px; font-weight: 700; padding: 5px 6px; border-radius: 3px;
+    background: linear-gradient(180deg, #2a3542 0%, #19202a 100%);
+    color: #e2e8f0; border: 1px solid #414f61; cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.4); text-align: center;
+    transition: transform 0.06s; user-select: none;
+  }
+  .cb-tactile-btn:hover { filter: brightness(1.15); border-color: #64748b; }
+  .cb-tactile-btn:active { transform: translateY(1px); filter: brightness(0.9); }
+  .cb-tactile-btn.primary { background: linear-gradient(180deg, #0369a1 0%, #075985 100%); border-color: #38bdf8; }
+  .cb-tactile-btn.warning { background: linear-gradient(180deg, #b45309 0%, #78350f 100%); border-color: #f59e0b; }
+  .cb-tactile-btn.danger { background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%); border-color: #ef4444; }
+  .cb-tactile-btn.horn {
+    background: radial-gradient(circle, #f59e0b 0%, #b45309 100%);
+    color: #fff; font-weight: 800; border-color: #fcd34d;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
+  }
+
+  /* Taylor Gas Influx bubble animation */
+  @keyframes gasPulse {
+    0% { filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.6)); }
+    50% { filter: drop-shadow(0 0 10px rgba(254, 240, 138, 0.95)); }
+    100% { filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.6)); }
+  }
+  .taylor-bubble-anim {
+    animation: gasPulse 2.2s infinite ease-in-out;
+  }
+
+  /* Industrial Clipboard Styling for #s-sheet */
+  .clipboard-frame {
+    background: linear-gradient(180deg, #242c37 0%, #171d24 100%);
+    border: 3px solid #3d4a5c;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    padding: 16px;
+    position: relative;
+    margin-bottom: 16px;
+  }
+  .clipboard-clamp {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: linear-gradient(180deg, #64748b 0%, #334155 50%, #1e293b 100%);
+    border: 2px solid #94a3b8;
+    border-radius: 6px;
+    padding: 6px 20px;
+    width: 75%;
+    margin: -24px auto 16px auto;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  }
+  .clamp-rivet {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #cbd5e1 0%, #475569 100%);
+    box-shadow: inset 0 1px 1px #fff, 0 1px 2px #000;
+    border: 1px solid #1e293b;
+  }
+  .clamp-body {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #f1f5f9;
+    text-transform: uppercase;
+    text-shadow: 0 1px 2px #000;
+  }
+  .sheet-kpi-banner {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .sheet-kpi-card {
+    background: #0d1218;
+    border: 1px solid #283340;
+    border-radius: 6px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+    border-top: 3px solid #64748b;
+  }
+  .sheet-kpi-card.kmw { border-top-color: #f59e0b; }
+  .sheet-kpi-card.icp { border-top-color: #38bdf8; }
+  .sheet-kpi-card.fcp { border-top-color: #22c55e; }
+  .sheet-kpi-card.maasp { border-top-color: #ef4444; }
+  .sheet-kpi-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .sheet-kpi-val {
+    font-size: 20px;
+    font-weight: 800;
+    font-family: Consolas, monospace;
+    color: #fff;
+    letter-spacing: 0.02em;
+  }
+  .sheet-stamp-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px 14px 12px;
+    border-bottom: 1px solid #283340;
+    margin-bottom: 14px;
+  }
+  .sheet-stamp-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1.5px solid #22c55e;
+    color: #86efac;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.08em;
+    background: rgba(34, 197, 94, 0.08);
+  }
+  .sheet-hl-row {
+    background: rgba(255, 255, 255, 0.03);
+    font-weight: 700;
+  }
+
+  /* Driller's Laminated Well Control Field Guide */
+  .handbook-frame {
+    background: linear-gradient(180deg, #182029 0%, #0d1217 100%);
+    border: 3px solid #334155;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    padding: 16px;
+    position: relative;
+  }
+  .handbook-spine {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 2px solid #334155;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+  .binder-ring {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #cbd5e1 0%, #475569 100%);
+    box-shadow: inset 0 1px 2px #fff, 0 1px 3px #000;
+    border: 1.5px solid #1e293b;
+  }
+  .formula-card {
+    background: #080c12;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .formula-math {
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    font-weight: 800;
+    color: #38bdf8;
+    background: #0f172a;
+    padding: 4px 8px;
+    border-radius: 4px;
+    display: inline-block;
+    margin-top: 4px;
+    border: 1px solid #1e293b;
+  }
+
+  /* Martin-Decker Industrial Strip Chart Recorder Housing */
+  .edr-chassis {
+    background: linear-gradient(180deg, #1b232e 0%, #11161d 100%);
+    border: 3px solid #3d4a5c;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.1);
+    padding: 14px;
+  }

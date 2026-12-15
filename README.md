@@ -257,7 +257,7 @@ While the kill planner is an *inverse* solver ("what drill pipe pressure should 
 uvicorn wellcontrol.sim.api:app --reload --port 8000
 ```
 
-Open `http://127.0.0.1:8000` (or double-click **`scripts/windows/Launch Simulator.bat`** on Windows) to operate the rig console. It is one self-contained page with no external CDNs, with 10 screens: driller, remote choke, EDR trends, BOP (surface and subsea), manifolds, pits and trip tank, wellbore, kill sheet, debrief and guide.
+Open `http://127.0.0.1:8000` (or double-click **`scripts/windows/Launch Simulator.bat`** on Windows) to operate the rig console. It loads nothing from the internet (its script and stylesheet come from the same server), and it has 10 screens: driller, remote choke, EDR trends, BOP (surface and subsea), manifolds, pits and trip tank, wellbore, kill sheet, debrief and guide.
 
 There is also an instructor station (`/teacher`) with live grids, fault injection and a gradebook, a crew mode (`/crew`) where students take rig-floor roles, and rule-based debrief scoring. **Every screen and feature is listed in [docs/simulator.md](docs/simulator.md).**
 

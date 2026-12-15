@@ -272,7 +272,9 @@ Run it with `scripts/windows/Launch Simulator.bat`, or:
 
 #### The six screens
 
-One page, six tabs, one poll loop; only the visible screen redraws. Everything is served from `static/choke_panel.html`, still self-contained — a rig has no internet and a test pins that.
+One page, six tabs, one poll loop; only the visible screen redraws. The markup is `static/choke_panel.html`; its stylesheet and script are in `static/console/`, the script as one file per screen (`00-core.js` … `12-panels-init.js`). Everything comes from the same server — a rig has no internet and a test pins that.
+
+**The script files are plain scripts sharing one global scope, not ES modules, and their order matters.** Function declarations hoist only within their own file, so code that *runs at load* must not call anything declared in a later file. `node scripts/check_console_load_order.js <joined.js> check <start-lines>` checks that: it follows every call made at load into the functions it reaches. Only `init()`, the last line of the last file, starts async work, so nothing runs between files while they load; keep it that way. Moving to ES modules would mean turning the shared mutable globals (`sessionId` and friends) into an explicit state object first.
 
 | Screen | What it is for |
 | --- | --- |
