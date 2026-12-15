@@ -97,6 +97,14 @@ up. See [the rounding rules](content/05-kill-sheet.md#rounding-is-directional).
 
 `wellcontrol.mcp_server` gives an AI agent (Claude Desktop, Claude Code, Cursor, or any MCP client) five tools over stdio. The aim is for the agent to quote tested numbers instead of doing well control arithmetic itself.
 
+**[See a real recorded session](docs/mcp-session.md).** A user describes their own well and kick in one message. The agent:
+1. passes the well to `evaluate_kill_methods`, then `plan_well_kill`;
+2. recommends Wait and Weight with Driller's as the fallback, and explains why the shoe gains nothing from that choice on this well;
+3. gives the kill sheet;
+4. says plainly that pump efficiency was assumed.
+
+The answer guard passed it first time. The transcript is unedited, and I recomputed its kill mud weight, ICP, FCP, MAASP, volumes and strokes independently; all agree. Re-record it with `scripts/record_mcp_session.py` (about $0.23 at list price).
+
 ```bash
 pip install -e ".[mcp]"
 python -m wellcontrol.mcp_server
