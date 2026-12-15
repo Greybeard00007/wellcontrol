@@ -108,7 +108,9 @@ The simulator is built for one machine or a classroom, where everyone at the key
 WELLCONTROL_PUBLIC_DEMO=1 uvicorn wellcontrol.sim.api:app --host 127.0.0.1 --port 8000
 ```
 
-That refuses the teacher API (`/api/teacher/*`), so visitors can't read or freeze each other's sessions. It also refuses writes and deletes of custom scenarios, which would otherwise land on the server's disk. And it caps live sessions at `WELLCONTROL_MAX_SESSIONS` (default 50), dropping the oldest when a new one arrives. Flying a scenario works exactly as before.
+That refuses the teacher API (`/api/teacher/*`), so visitors can't read or freeze each other's sessions. It also refuses writes and deletes of custom scenarios, which would otherwise land on the server's disk. It caps live sessions at `WELLCONTROL_MAX_SESSIONS` (default 50), dropping the oldest when a new one arrives, and at `WELLCONTROL_MAX_SESSIONS_PER_CLIENT` (default 5) per visitor, so one visitor's new sessions only push out their own older ones. Names and other text that gets stamped on plots are limited to 80 characters. Flying a scenario works exactly as before.
+
+Behind a reverse proxy every request seems to come from the proxy, so set `WELLCONTROL_TRUST_PROXY=1` there; the per-visitor cap then uses `X-Forwarded-For`. Set it only when the app can't be reached except through that proxy, or a visitor could forge the header. `docker-compose.yml` sets it, and binds the port to 127.0.0.1 for that reason.
 
 The Streamlit planner links to the simulator at `http://localhost:8000` unless `WELLCONTROL_SIM_URL` is set, which a hosted planner uses to point at the public simulator.
 
