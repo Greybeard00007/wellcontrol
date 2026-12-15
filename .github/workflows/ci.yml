@@ -7,15 +7,31 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install "ruff>=0.8"
+      - name: Ruff (errors, unused code)
+        run: ruff check src app tests eval
 
-      - name: Set up Python 3.12
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The floor and the newest: pyproject says >=3.10.
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
 
       - name: Set up Node.js (for choke panel JS syntax check)
         uses: actions/setup-node@v4
@@ -28,5 +44,18 @@ jobs:
           pip install -e ".[dev,sim,mcp,app]"
 
       - name: Run physics, simulator API, and MCP server test suite
+        run: pytest --ignore=tests/test_streamlit_app.py -q
+
+  streamlit:
+    # The planner's UI tests, run in their own job because they take minutes.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install from the pinned requirements, as Streamlit Cloud does
         run: |
-          pytest --ignore=tests/test_streamlit_app.py -q
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+      - run: pytest tests/test_streamlit_app.py -q

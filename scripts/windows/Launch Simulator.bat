@@ -13,7 +13,8 @@ REM
 REM  First run takes a minute while it builds the environment.
 REM ---------------------------------------------------------------------
 
-cd /d "%~dp0"
+REM  This file lives in scripts\windows; everything runs from the repo root.
+cd /d "%~dp0..\.."
 title Well Control Simulator
 
 echo.

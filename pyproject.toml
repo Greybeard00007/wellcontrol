@@ -13,7 +13,7 @@ authors = [{ name = "Kirk Keel" }]
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "ruff>=0.8"]
 plots = ["matplotlib>=3.8"]
 # streamlit 1.56 is the first with st.iframe (st.components.v1.iframe is deprecated).
 app = ["matplotlib>=3.8", "streamlit>=1.56", "pandas>=2.0", "openpyxl>=3.1"]
@@ -30,6 +30,15 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 wellcontrol = ["sim/static/*.html"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+# Errors only: unused code, undefined names, syntax. Style is not enforced on
+# an existing codebase this size; that would be one enormous reformat commit.
+select = ["E9", "F", "B007"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

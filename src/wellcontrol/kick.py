@@ -26,7 +26,7 @@ from . import rounding
 from .geometry import Annulus
 from .hydrostatics import hydrostatic_pressure, pressure_gradient
 from .survey import Survey
-from .units import PSI_PER_PPG_FT, f_to_rankine, psi_to_psia
+from .units import ATMOSPHERIC_PSI, PSI_PER_PPG_FT, f_to_rankine, psi_to_psia
 
 
 # --------------------------------------------------------------------------
@@ -316,7 +316,7 @@ def gas_expansion_boyle(
     them at 1.0 is conservative for kick tolerance work because it slightly
     over-estimates expansion at depth.
     """
-    if p2_psig <= -14.7:
+    if p2_psig <= -ATMOSPHERIC_PSI:
         raise ValueError("Absolute pressure must stay positive")
     p1 = psi_to_psia(p1_psig)
     p2 = psi_to_psia(p2_psig)
@@ -332,7 +332,7 @@ def pressure_after_expansion(
     """Gas pressure after expanding to a new volume, psig (isothermal)."""
     if v2_bbl <= 0:
         raise ValueError("Volume must be positive")
-    return psi_to_psia(p1_psig) * v1_bbl / v2_bbl - 14.7
+    return psi_to_psia(p1_psig) * v1_bbl / v2_bbl - ATMOSPHERIC_PSI
 
 
 # --------------------------------------------------------------------------

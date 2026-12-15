@@ -10,6 +10,11 @@ import random
 import json
 import pandas as pd
 
+from pathlib import Path
+
+# Inputs and outputs live next to this folder (test_data/second_source/).
+OUT = Path(__file__).resolve().parent.parent
+
 random.seed(20260724)
 
 # ----------------------------------------------------------------------------
@@ -391,9 +396,9 @@ summary = {
     "Bottomhole_Pressure_psi": round(BHP, 0),
 }
 
-tally.to_csv("/home/claude/wc/pipe_tally.csv", index=False)
-srv.to_csv("/home/claude/wc/directional_survey.csv", index=False)
-with open("/home/claude/wc/summary.json", "w") as f:
+tally.to_csv(str(OUT / "pipe_tally.csv"), index=False)
+srv.to_csv(str(OUT / "directional_survey.csv"), index=False)
+with open(str(OUT / "summary.json"), "w") as f:
     json.dump(summary, f, indent=2)
 
 print(f"tally rows      : {len(tally)}")

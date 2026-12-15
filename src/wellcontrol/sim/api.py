@@ -24,18 +24,20 @@ core library imports this module, so the dependency-free suite is unaffected.
 
 from __future__ import annotations
 
+import functools
 import io
+import logging
 import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from ..examples import well_state
 from ..methods import get_method
-from ..plotting import plot_kill, plot_session_kill, save_kill_plot
+from ..plotting import save_kill_plot
 from ..wellconfig import WellConfiguration
 from .crew import CrewManager, CrewMember, CrewRole, STANDARD_CALLOUTS, can_operate
 from .session import SESSION_SPEEDS_DOC, SPEEDS, Session, SessionStore
@@ -66,9 +68,38 @@ PUBLIC_DEMO = os.environ.get("WELLCONTROL_PUBLIC_DEMO", "").strip().lower() in {
     "1", "true", "yes", "on",
 }
 DEMO_MAX_SESSIONS = int(os.environ.get("WELLCONTROL_MAX_SESSIONS", "50"))
+DEMO_MAX_SESSIONS_PER_CLIENT = int(os.environ.get("WELLCONTROL_MAX_SESSIONS_PER_CLIENT", "5"))
+# Behind a reverse proxy every request arrives from the proxy's address, so the
+# per-client cap would lump all visitors together. Set this only when a proxy
+# you control sets X-Forwarded-For; otherwise a visitor could forge it.
+TRUST_PROXY = os.environ.get("WELLCONTROL_TRUST_PROXY", "").strip().lower() in {"1", "true", "yes", "on"}
+#: Longest free-text field accepted (names, well, complication): it is stamped on plots.
+MAX_TEXT = 80
 
-store = SessionStore(max_sessions=DEMO_MAX_SESSIONS if PUBLIC_DEMO else None)
+log = logging.getLogger("wellcontrol.sim")
+# Uvicorn configures only its own loggers, so without this the session and
+# error lines below would go nowhere. Left alone if the host already set it up.
+if not log.handlers and not logging.getLogger().handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    log.addHandler(_handler)
+    log.setLevel(logging.INFO)
+
+store = SessionStore(
+    max_sessions=DEMO_MAX_SESSIONS if PUBLIC_DEMO else None,
+    max_per_owner=DEMO_MAX_SESSIONS_PER_CLIENT if PUBLIC_DEMO else None,
+)
 crew_manager = CrewManager()
+# A crew room is keyed on its session, so it goes when the session does.
+store.on_remove.append(crew_manager.drop_room)
+
+
+def _client(request: Request) -> str:
+    if TRUST_PROXY:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded.strip():
+            return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
 
 
 def _blocked_in_public_demo(method: str, path: str) -> bool:
@@ -104,18 +135,22 @@ class NewSession(BaseModel):
     )
     student_name: str | None = Field(
         default=None,
+        max_length=MAX_TEXT,
         description="Optional name or callsign for the student session.",
     )
     instructor_name: str | None = Field(
         default=None,
+        max_length=MAX_TEXT,
         description="Optional assessor or instructor name.",
     )
     well_name: str | None = Field(
         default=None,
+        max_length=MAX_TEXT,
         description="Optional well name or well program identifier.",
     )
     complication: str | None = Field(
         default=None,
+        max_length=MAX_TEXT,
         description="Optional incident or complication note.",
     )
     bop: str = Field(default="surface", description="surface or subsea")
@@ -134,11 +169,11 @@ class NewSession(BaseModel):
 
 
 class SessionMetadataUpdate(BaseModel):
-    student_name: str | None = None
-    instructor_name: str | None = None
-    well_name: str | None = None
-    complication: str | None = None
-    date: str | None = None
+    student_name: str | None = Field(default=None, max_length=MAX_TEXT)
+    instructor_name: str | None = Field(default=None, max_length=MAX_TEXT)
+    well_name: str | None = Field(default=None, max_length=MAX_TEXT)
+    complication: str | None = Field(default=None, max_length=MAX_TEXT)
+    date: str | None = Field(default=None, max_length=40)
 
 
 class ChokeCommand(BaseModel):
@@ -306,9 +341,10 @@ def delete_scenario(key: str) -> dict:
 
 
 @app.post("/api/sessions", status_code=201)
-def create_session(body: NewSession) -> dict:
+def create_session(body: NewSession, request: Request) -> dict:
     try:
         session = store.create(
+            owner=_client(request) if PUBLIC_DEMO else None,
             scenario=body.scenario,
             student_name=body.student_name,
             instructor_name=body.instructor_name,
@@ -568,44 +604,51 @@ def session_kill_plot_svg(
     )
 
 
+@functools.lru_cache(maxsize=32)
+def _method_plot_png(
+    method_key: str, theme: str, student_name: str, instructor_name: str,
+    well_name: str, complication: str, date: str | None, status: str,
+) -> bytes:
+    """Render once per distinct request: the plan is fixed, so the PNG is too.
+
+    Rendering is a matplotlib figure per call, the slowest thing the demo does,
+    and the route is anonymous. The text fields are length-limited, so the
+    cache key space stays small.
+    """
+    method = get_method(method_key)
+    plan = method.plan(well_state(WellConfiguration.standard()[0]))
+    buf = io.BytesIO()
+    save_kill_plot(
+        plan, buf, format="png", theme=theme, student_name=student_name,
+        instructor_name=instructor_name, well_name=well_name,
+        complication=complication, date=date, status=status,
+    )
+    return buf.getvalue()
+
+
 @app.get("/api/methods/{method_key}/kill-plot.png")
 def method_kill_plot_png(
     method_key: str,
-    theme: str = "light",
-    student_name: str = "Student Trainee",
-    instructor_name: str = "Lead Assessor",
-    well_name: str = "Reference Well #1",
-    complication: str = "Standard Planned Procedure",
-    date: str | None = None,
-    status: str = "VERIFIED PLAN",
+    theme: str = Query("light", max_length=10),
+    student_name: str = Query("Student Trainee", max_length=MAX_TEXT),
+    instructor_name: str = Query("Lead Assessor", max_length=MAX_TEXT),
+    well_name: str = Query("Reference Well #1", max_length=MAX_TEXT),
+    complication: str = Query("Standard Planned Procedure", max_length=MAX_TEXT),
+    date: str | None = Query(None, max_length=40),
+    status: str = Query("VERIFIED PLAN", max_length=40),
 ):
     """Render PNG kill plot for theoretical methods (Driller's, W&W, Bullheading, Volumetric, Lube & Bleed)."""
     try:
-        method = get_method(method_key)
-        cfg = WellConfiguration.standard()[0]
-        well = well_state(cfg)
-        plan = method.plan(well)
+        png = _method_plot_png(
+            method_key, theme, student_name, instructor_name, well_name, complication, date, status
+        )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=f"Unknown method {method_key}") from exc
     except Exception as exc:
+        log.exception("kill plot for %s failed", method_key)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-    buf = io.BytesIO()
-    save_kill_plot(
-        plan,
-        buf,
-        format="png",
-        theme=theme,
-        student_name=student_name,
-        instructor_name=instructor_name,
-        well_name=well_name,
-        complication=complication,
-        date=date,
-        status=status,
-    )
-    buf.seek(0)
     return Response(
-        content=buf.getvalue(),
+        content=png,
         media_type="image/png",
         headers={"Content-Disposition": f'inline; filename="kill_plot_{method_key}.png"'},
     )
@@ -847,7 +890,7 @@ async def crew_websocket(
 
     await websocket.accept()
     room = crew_manager.get_or_create_room(session_id)
-    member = CrewMember(name=name, role=crew_role, websocket=websocket)
+    member = CrewMember(name=name[:40], role=crew_role, websocket=websocket)
     room.add_member(member)
 
     # Broadcast roster update

@@ -394,7 +394,7 @@ class KillSheet:
         if volume_bbl <= 0:
             return 0.0
         remaining = volume_bbl
-        for top_md, bottom_md, comp in self.annulus.string.intervals():
+        for top_md, _bottom_md, comp in self.annulus.string.intervals():
             capacity = comp.capacity_bbl_per_ft
             if capacity <= 0:
                 continue

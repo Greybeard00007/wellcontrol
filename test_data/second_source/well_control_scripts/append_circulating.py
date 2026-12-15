@@ -5,6 +5,11 @@ from openpyxl import load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
+from pathlib import Path
+
+# Inputs and outputs live next to this folder (test_data/second_source/).
+OUT = Path(__file__).resolve().parent.parent
+
 ARIAL = "Arial"
 BLUE = Font(name=ARIAL, size=10, color="0000FF")
 BLACK = Font(name=ARIAL, size=10)
@@ -18,10 +23,10 @@ WARN_FILL = PatternFill("solid", fgColor="FFF2CC")
 THIN = Side(style="thin", color="BFBFBF")
 BOX = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 
-prof = pd.read_csv("/home/claude/wc/circulating_profile.csv")
-C = json.load(open("/home/claude/wc/circulating_summary.json"))
+prof = pd.read_csv(str(OUT / "circulating_profile.csv"))
+C = json.load(open(str(OUT / "circulating_summary.json")))
 
-wb = load_workbook("/home/claude/wc/well_control_test_data.xlsx")
+wb = load_workbook(str(OUT / "well_control_test_data.xlsx"))
 
 # ===================================================== Circulating_Key
 ws = wb.create_sheet("Circulating_Key")
@@ -327,5 +332,5 @@ for line in lines:
     r += 1
 wn.column_dimensions["A"].width = 118
 
-wb.save("/home/claude/wc/well_control_test_data.xlsx")
+wb.save(str(OUT / "well_control_test_data.xlsx"))
 print("appended sheets:", wb.sheetnames)

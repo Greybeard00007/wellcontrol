@@ -299,7 +299,7 @@ Each stage is useful on its own and de-risks the next.
 3. ~~**One screen — the choke panel.**~~ **Done.** `sim/session.py` owns the
    wall-clock-to-simulated-time mapping, `sim/api.py` is the HTTP transport, and
    `sim/static/choke_panel.html` is the panel. Launch it with
-   *Launch Simulator.bat*.
+   *scripts/windows/Launch Simulator.bat*.
 4. ~~**The rest of the screens.**~~ **Done.** All six from §4 are in, including
    the clickable P&ID and the live well cross-section. The accumulator and
    hookload were added to the engine so the BOP and stripping screens show real

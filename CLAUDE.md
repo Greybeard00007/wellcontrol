@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+It is also the record of how the project was built: the author sets the well control decisions, and code is written with AI assistance to them. README *How this was built* says so publicly; keep the two consistent.
+
 ## Commands
 
 **Bare `python` on this machine is a broken Microsoft Store alias stub** — it prints "Python was not found" and exits 49. Always invoke the venv interpreter by path.
@@ -19,13 +21,13 @@ Setup from scratch (real interpreter lives at `%LOCALAPPDATA%\Programs\Python\Py
 python -m venv .venv && .venv/Scripts/python.exe -m pip install -e ".[dev,app]"
 ```
 
-Run the planner — or double-click `Launch Kill Planner.bat`, which builds the venv on first run and binds to localhost only:
+Run the planner — or double-click `scripts/windows/Launch Kill Planner.bat`, which builds the venv on first run and binds to localhost only:
 
 ```bash
 .venv/Scripts/python.exe -m streamlit run app/streamlit_app.py
 ```
 
-Run the simulator — or double-click `Launch Simulator.bat`:
+Run the simulator — or double-click `scripts/windows/Launch Simulator.bat`:
 
 ```bash
 .venv/Scripts/python.exe -m uvicorn wellcontrol.sim.api:app --reload
@@ -254,7 +256,7 @@ Drilling ahead is deliberately overbalanced, so the bottomhole-pressure band che
 
 ### The web front end (`sim/session.py`, `sim/api.py`, `sim/static/`)
 
-Run it with `Launch Simulator.bat`, or:
+Run it with `scripts/windows/Launch Simulator.bat`, or:
 
 ```bash
 .venv/Scripts/python.exe -m uvicorn wellcontrol.sim.api:app --reload

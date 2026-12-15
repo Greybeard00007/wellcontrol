@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .units import PSI_PER_PPG_FT
+from .units import ATMOSPHERIC_PSI, PSI_PER_PPG_FT
 
 
 # --------------------------------------------------------------------------
@@ -100,7 +100,7 @@ class MudPVT:
     surface_density_ppg: float
     compressibility_per_psi: float = 3.5e-6
     thermal_expansion_per_f: float = 2.6e-4
-    reference_pressure_psi: float = 14.7
+    reference_pressure_psi: float = ATMOSPHERIC_PSI
     reference_temp_f: float = 70.0
 
     @classmethod

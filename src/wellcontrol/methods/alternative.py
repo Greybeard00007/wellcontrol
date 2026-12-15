@@ -20,7 +20,7 @@ already been ruled out.
 from __future__ import annotations
 
 from .. import rounding
-from ..units import PSI_PER_PPG_FT, psi_to_psia
+from ..units import psi_to_psia
 from .base import (
     Applicability,
     FluidColumn,
