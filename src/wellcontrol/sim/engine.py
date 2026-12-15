@@ -1098,14 +1098,18 @@ class Simulator:
     # -- the step ------------------------------------------------------------
 
     def step(self, dt: float = 0.05) -> SimState:
-        """Advance the simulation by ``dt`` seconds."""
+        """Advance the simulation by ``dt`` seconds.
+
+        The order of the phases matters and is fixed: equipment first, then
+        the flows it allows, then what the formation does about the pressure
+        the well had at the start of the step, then one volume balance over
+        all of it. Pressures are recomputed only at the end, so every phase
+        sees the same well.
+        """
         state = self.state
         minutes = dt / 60.0
 
-        self._apply_faults()
-        self.pump.advance(dt)
-        self.choke.advance(dt)
-        self.accumulator.advance(dt)
+        self._advance_equipment(dt)
 
         route = self.flow_path.return_route()
         deadheaded = self.flow_path.pump_is_deadheaded
@@ -1115,18 +1119,70 @@ class Simulator:
         # about what the pumped volume does.
         lubricating = self.flow_path.injecting_into_the_annulus and not reverse
         self._update_choke_line_friction(route, reverse)
+        self._drill_toward_the_kick(dt, deadheaded)
 
-        # Drilling only makes hole while the pump is actually turning, so the
-        # kick arrives after a stretch of circulating rather than after a
-        # stretch of wall-clock time. A student who never starts the pump never
-        # drills into anything.
+        flow_in = self._flow_in(deadheaded)
+        flow_out = self._flow_out(route, flow_in, dt)
+        underbalance, influx_rate, injection_rate, loss_rate = self._formation_response()
+
+        # -- the influx climbs under its own buoyancy ------------------------
+        # Returns the expansion it wants at its new depth. Closed in, there is
+        # nowhere to put that volume and it becomes pressure instead.
+        migration_bbl = self._migrate_gas(dt)
+
+        # -- pipe run into the hole ------------------------------------------
+        # Steel going in is volume going in, and it lands in the same balance.
+        displacement_bbl = self._advance_stripping(dt)
+
+        self._balance_volume(
+            route, reverse, minutes, flow_in, flow_out, influx_rate,
+            loss_rate, injection_rate, migration_bbl, displacement_bbl,
+        )
+        self._advance_pumped_volume(flow_in, minutes, dt, reverse, lubricating)
+        self._update_gas_inventory(
+            route, minutes, flow_out, underbalance, influx_rate, injection_rate
+        )
+        self._update_tanks_and_totals(route, minutes, dt, flow_in, flow_out, influx_rate, loss_rate)
+
+        # Only when the equations change hands, not every step -- doing it
+        # every step would override the volume balance with its own answer.
+        mode = (reverse, state.influx_in_string)
+        if mode != self._mode:
+            self._mode = mode
+            self._reconcile_controlled_gauge(state.bottomhole_pressure_psi)
+
+        self._update_pressures()
+        self._check_dead()
+        self._accumulate(dt, route)
+        self._sample_if_due()
+        return state
+
+    # -- the phases of a step --------------------------------------------------
+
+    def _advance_equipment(self, dt: float) -> None:
+        """Faults fire, then pump, choke and accumulator move toward their commands."""
+        self._apply_faults()
+        self.pump.advance(dt)
+        self.choke.advance(dt)
+        self.accumulator.advance(dt)
+
+    def _drill_toward_the_kick(self, dt: float, deadheaded: bool) -> None:
+        """Make hole while circulating, and drill into the zone when due.
+
+        Drilling only makes hole while the pump is actually turning, so the
+        kick arrives after a stretch of circulating rather than after a
+        stretch of wall-clock time. A student who never starts the pump never
+        drills into anything.
+        """
         if not self.kick_taken and self.kick_after_s is not None:
             if self.pump.running and not deadheaded:
                 self._circulating_s += dt
                 if self._circulating_s >= self.kick_after_s:
                     self.trigger_kick()
 
-        # -- flow in ---------------------------------------------------------
+    def _flow_in(self, deadheaded: bool) -> float:
+        """What the pump actually delivers into the well, bbl/min."""
+        state = self.state
         flow_in = 0.0 if deadheaded else self.pump.flow_bbl_per_min
         state.flow_in_bpm = flow_in
         state.set_condition(
@@ -1136,8 +1192,23 @@ class Simulator:
             severity=Severity.WARNING,
             cleared_message="Injection path restored — the pump is delivering.",
         )
+        return flow_in
 
-        # -- flow out --------------------------------------------------------
+    def _surface_influx_bpm(self) -> float:
+        """Influx arriving at surface with no choke in the way, bbl/min.
+
+        Uses last step's influx rate: this step's is not known until the
+        formation has seen the pressure, which comes after the flows.
+        Dissolved gas in oil-based mud comes out of solution and swells.
+        """
+        state = self.state
+        if self.is_obm and state.gas_dissolved_fraction > 0.9:
+            return state.influx_rate_bpm * self.swelling_factor
+        return state.influx_rate_bpm
+
+    def _flow_out(self, route, flow_in: float, dt: float) -> float:
+        """Returns leaving the well, bbl/min, by whichever route is open."""
+        state = self.state
         returns_density = (
             self._influx_density_ppg() if state.gas_at_surface
             else self.well.mud_weight_ppg
@@ -1147,20 +1218,10 @@ class Simulator:
         elif not route.through_choke:
             # Flowline: the well is open to atmosphere. Whatever goes in comes
             # out and there is no pressure control at all.
-            eff_influx = (
-                state.influx_rate_bpm * self.swelling_factor
-                if self.is_obm and state.gas_dissolved_fraction > 0.9
-                else state.influx_rate_bpm
-            )
-            flow_out = flow_in + eff_influx
+            flow_out = flow_in + self._surface_influx_bpm()
             state.casing_pressure_psi = 0.0
         elif self.flow_path.bypass_is_open():
-            eff_influx = (
-                state.influx_rate_bpm * self.swelling_factor
-                if self.is_obm and state.gas_dissolved_fraction > 0.9
-                else state.influx_rate_bpm
-            )
-            flow_out = flow_in + eff_influx
+            flow_out = flow_in + self._surface_influx_bpm()
             state.casing_pressure_psi = max(0.0, state.casing_pressure_psi - 50.0 * dt)
         else:
             chokes = self.flow_path.active_chokes()
@@ -1170,11 +1231,19 @@ class Simulator:
                 if chokes else 0.0
             )
         state.flow_out_bpm = flow_out
+        return flow_out
 
-        # -- the formation's response ----------------------------------------
-        # It works both ways. Underbalanced it gives up gas; pushed hard enough
-        # it takes fluid back, which is the whole of bullheading. The threshold
-        # between them is not zero -- see INJECTION_THRESHOLD_PSI.
+    def _formation_response(self) -> tuple[float, float, float, float]:
+        """Influx, injection and losses at the pressures the well has now.
+
+        It works both ways. Underbalanced the zone gives up gas; pushed hard
+        enough it takes fluid back, which is the whole of bullheading. The
+        threshold between them is not zero -- see INJECTION_THRESHOLD_PSI.
+
+        Returns:
+            ``(underbalance_psi, influx_bpm, injection_bpm, loss_bpm)``.
+        """
+        state = self.state
         underbalance = self.formation_pressure_psi - state.bottomhole_pressure_psi
         influx_rate = self.productivity_index * underbalance if underbalance > 0 else 0.0
         state.influx_rate_bpm = influx_rate
@@ -1200,46 +1269,53 @@ class Simulator:
             cleared_message="Shoe pressure back below fracture — losses stopped.",
             over_psi=over,
         )
+        return underbalance, influx_rate, injection_rate, loss_rate
 
-        # -- the influx climbs under its own buoyancy ------------------------
-        # Returns the expansion it wants at its new depth. Closed in, there is
-        # nowhere to put that volume and it becomes pressure instead.
-        migration_bbl = self._migrate_gas(dt)
+    def _balance_volume(
+        self, route, reverse: bool, minutes: float, flow_in: float, flow_out: float,
+        influx_rate: float, loss_rate: float, injection_rate: float,
+        migration_bbl: float, displacement_bbl: float,
+    ) -> None:
+        """The one equation: net volume into a closed well becomes pressure.
 
-        # -- pipe run into the hole ------------------------------------------
-        # Steel going in is volume going in, and it lands in the same balance.
-        displacement_bbl = self._advance_stripping(dt)
-
-        # -- volume balance drives surface pressure --------------------------
+        ``dP = net / capacitance``. Open to atmosphere there is no balance to
+        do; casing pressure is pinned at zero by ``_flow_out``.
+        """
+        state = self.state
         if route.open_to_pits and not route.through_choke:
-            pass  # open hole to atmosphere; casing pressure pinned at zero
-        else:
-            net = (
-                (
-                    flow_in + influx_rate
-                    - flow_out - loss_rate - injection_rate
-                ) * minutes
-                + migration_bbl
-                + displacement_bbl
+            return
+        net = (
+            (
+                flow_in + influx_rate
+                - flow_out - loss_rate - injection_rate
+            ) * minutes
+            + migration_bbl
+            + displacement_bbl
+        )
+        change = net / self._capacitance_bbl_per_psi()
+        if reverse:
+            # The choke is on the drill pipe, so that is the gauge the
+            # balance moves; casing follows from it in _update_pressures.
+            state.standpipe_pressure_psi = max(
+                0.0, state.standpipe_pressure_psi + change
             )
-            change = net / self._capacitance_bbl_per_psi()
-            if reverse:
-                # The choke is on the drill pipe, so that is the gauge the
-                # balance moves; casing follows from it in _update_pressures.
-                state.standpipe_pressure_psi = max(
-                    0.0, state.standpipe_pressure_psi + change
-                )
-            else:
-                state.casing_pressure_psi = max(
-                    0.0, state.casing_pressure_psi + change
-                )
+        else:
+            state.casing_pressure_psi = max(
+                0.0, state.casing_pressure_psi + change
+            )
 
-        # -- advance the well ------------------------------------------------
-        # Which end the mud goes in decides what it does. Down the string it
-        # comes round the bit and pushes the annulus up from below. Into the
-        # kill line it arrives on top of the gas and falls through it, ending
-        # up beneath the cap either way -- so it adds to the volume under the
-        # influx without displacing anything round the bit.
+    def _advance_pumped_volume(
+        self, flow_in: float, minutes: float, dt: float, reverse: bool, lubricating: bool
+    ) -> None:
+        """Book the pumped volume against the end of the well it went into.
+
+        Which end the mud goes in decides what it does. Down the string it
+        comes round the bit and pushes the annulus up from below. Into the
+        kill line it arrives on top of the gas and falls through it, ending
+        up beneath the cap either way -- so it adds to the volume under the
+        influx without displacing anything round the bit.
+        """
+        state = self.state
         if reverse:
             self._advance_reverse(flow_in * minutes)
         elif lubricating:
@@ -1250,6 +1326,16 @@ class Simulator:
         if self.kill_mud_weight_ppg != self.well.mud_weight_ppg:
             state.kill_mud_pumped_bbl = min(state.pumped_bbl, self.string_volume_bbl)
 
+    def _update_gas_inventory(
+        self, route, minutes: float, flow_out: float,
+        underbalance: float, influx_rate: float, injection_rate: float,
+    ) -> None:
+        """Gas in from the zone, gas squeezed back, gas out at the choke.
+
+        ``_gas_pv`` stands in for moles: at fixed temperature PV is
+        proportional to how much gas is down there.
+        """
+        state = self.state
         # New gas enters at bottomhole pressure and joins the inventory.
         if influx_rate > 0:
             self._gas_pv += psi_to_psia(state.bottomhole_pressure_psi) * (
@@ -1308,13 +1394,17 @@ class Simulator:
 
         self._settle_gas()
 
-        # -- pits / trip tank ------------------------------------------------
+    def _update_tanks_and_totals(
+        self, route, minutes: float, dt: float, flow_in: float, flow_out: float,
+        influx_rate: float, loss_rate: float,
+    ) -> None:
+        """Pit or trip tank volume, the totals the run is judged on, the clock."""
+        state = self.state
         if self.flow_path.valve("trip_tank_valve").is_open:
             self.trip_tank.volume_bbl += (flow_out - flow_in) * minutes
         else:
             self.pits.active_bbl += (flow_out - flow_in) * minutes
 
-        # -- what the run will be judged on ----------------------------------
         state.influx_taken_bbl += influx_rate * minutes
         state.lost_bbl += loss_rate * minutes
 
@@ -1324,19 +1414,6 @@ class Simulator:
             state.bled_bbl += flow_out * minutes
 
         state.time_s += dt
-
-        # Only when the equations change hands, not every step -- doing it
-        # every step would override the volume balance with its own answer.
-        mode = (reverse, state.influx_in_string)
-        if mode != self._mode:
-            self._mode = mode
-            self._reconcile_controlled_gauge(state.bottomhole_pressure_psi)
-
-        self._update_pressures()
-        self._check_dead()
-        self._accumulate(dt, route)
-        self._sample_if_due()
-        return state
 
     # -- recording -----------------------------------------------------------
 
