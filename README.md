@@ -2,6 +2,8 @@
 
 Deterministic well control & CWI (Completion and Well Intervention) physics engine, forward dynamic choke & BOP simulator, Model Context Protocol (MCP) agent server, and interactive kill planner covering vertical land wells, directional and horizontal wells, deepwater subsea wells, HPHT wells, and managed pressure / underbalanced operations.
 
+**Live demo:** the rig console simulator runs at **[wellcontrol.kirkkeel.com](https://wellcontrol.kirkkeel.com)**. Pick a scenario and work the kill from the driller and choke screens.
+
 Four parts that reference each other:
 
 - **`src/wellcontrol/`** — a tested, zero-dependency Python calculation library (`dependencies = []`) covering hydrostatics, directional surveys, rheology, kick analysis, 7 kill methods, CWI stripping/snubbing, subsea choke line friction, HPHT, and MPD.
